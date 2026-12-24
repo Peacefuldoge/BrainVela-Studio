@@ -14,17 +14,22 @@ from pathlib import Path
 import chainlit as cl
 from chainlit.input_widget import Select
 from eeg_agent_ui.compat import EEGSession,STRATEGIES,SUPPORTED_RAW,check_core
+from eeg_agent_ui.rag_format import format_rag_result,format_trace_citations,session_rag_kwargs
+from eeg_agent_ui.workbench import handle, panel, project_of, store
 check_core()
 
 DATA_ROOT=Path(os.getenv('EEG_DATA_ROOT','./examples/demo_npz')).resolve()
 OUTPUT_ROOT=Path(os.getenv('EEG_OUTPUT_ROOT','./agent_runs')).resolve()
 MODEL=os.getenv('EEG_LLM_MODEL','qwen3-8b')
 BASE_URL=os.getenv('EEG_LLM_BASE_URL','http://127.0.0.1:8000/v1')
+RAG_BASE_URL=os.getenv('EEG_RAG_BASE_URL') or os.getenv('RAG_BASE_URL') or ''
+RAG_API_KEY=os.getenv('EEG_RAG_API_KEY') or os.getenv('RAG_API_KEY') or ''
 
 
 def new_session(session_id=None):
     return EEGSession(data_root=DATA_ROOT,output_root=OUTPUT_ROOT,model=MODEL,
-                      base_url=BASE_URL,session_id=session_id)
+                      base_url=BASE_URL,session_id=session_id,
+                      **session_rag_kwargs(EEGSession,RAG_BASE_URL,RAG_API_KEY))
 
 
 async def async_events(factory):
@@ -101,6 +106,9 @@ async def display_events(factory):
         if finished.get('thread_id'):
             await cl.Message(content=(f"**Status:** {finished['status']} · **Thread:** `{finished['thread_id']}`"),
                              elements=artifacts(finished)).send()
+        citations_md=format_trace_citations(finished)
+        if citations_md:
+            await cl.Message(content=citations_md).send()
         if finished.get('status')=='awaiting_approval':
             await request_approval(finished['thread_id'],finished.get('pending') or [])
     return finished
@@ -136,17 +144,36 @@ async def request_approval(thread_id,requests):
 
 @cl.on_chat_start
 async def start():
-    s=new_session()
+    from chainlit.config import public_dir
+    assets = Path(public_dir) / "elements"
+    assets.mkdir(parents=True, exist_ok=True)
+    component = Path(__file__).with_name("EEGWorkspace.jsx")
+    target = assets / component.name
+    if not target.exists() or target.read_bytes() != component.read_bytes():
+        shutil.copyfile(component, target)
+    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+    from eeg_agent_ui.workspace import Workspace
+    db = Workspace(OUTPUT_ROOT)
+    rows = db.query("SELECT id FROM chats ORDER BY rowid DESC LIMIT 1")
+    s = new_session(rows[0][0] if rows else None)
+    db.attach(s.session_id, "未分组", "默认对话")
+    for row in s.list_sessions(limit=100000):
+        db.attach(row["session_id"], "未分组", row["session_id"])
     cl.user_session.set('eeg_session',s)
     cl.user_session.set('mode','chat')
     await cl.ChatSettings([
         Select(id='Strategy',label='Agent strategy',values=list(STRATEGIES),initial_index=1),
         Select(id='Mode',label='Mode',values=['chat','agent'],initial_index=0),
     ]).send()
-    await cl.Message(content=f'**EEG-Agent** · session `{s.session_id}`\n\n'
-                     'Commands: `/file PATH`, `/upload`, `/agent`, `/chat`, `/strategy rewoo`, '
-                     '`/sessions`, `/use SESSION_ID`, `/runs`, `/resume THREAD_ID`. '
-                     'Core persists sessions and tasks locally; the UI is optional.').send()
+    await panel(s)
+
+
+@cl.action_callback("workspace")
+async def workspace_action(action):
+    try:
+        await handle(action.payload, new_session, lambda: on_message(cl.Message(content="/upload")))
+    except Exception as exc:
+        await cl.Message(content=f"操作失败：{exc}").send()
 
 
 @cl.on_settings_update
@@ -164,6 +191,8 @@ async def on_message(msg:cl.Message):
     try:
         if cmd=='/file':
             path=s.set_file(tail.strip().strip('"\''))
+            store(s).remember_file(project_of(s), path)
+            await panel(s)
             await cl.Message(content=f'已选择 EEG 文件：`{path}`').send();return
         if cmd=='/upload':
             files=await cl.AskFileMessage(content='选择 EEG 文件（最大 512 MB）',
@@ -174,9 +203,12 @@ async def on_message(msg:cl.Message):
             if ext not in SUPPORTED_RAW or not src.is_file() or src.stat().st_size>512*1024*1024:
                 raise ValueError('Invalid upload')
             target=OUTPUT_ROOT/'uploads';target.mkdir(parents=True,exist_ok=True)
-            dest=target/(uuid.uuid4().hex+ext)
+            dest=target/uuid.uuid4().hex/Path(f.name).name
+            dest.parent.mkdir()
             await asyncio.to_thread(shutil.copyfile,src,dest)
             s.set_file(dest)
+            store(s).remember_file(project_of(s), dest)
+            await panel(s)
             await cl.Message(content=f'上传完成：`{dest}`').send();return
         if cmd in ('/chat','/agent'):
             cl.user_session.set('mode',cmd.lstrip('/'))
@@ -185,15 +217,24 @@ async def on_message(msg:cl.Message):
             s.set_strategy(tail.strip());await cl.Message(content='Strategy: '+s.strategy).send();return
         if cmd=='/clear':
             s.clear();await cl.Message(content='Conversation history cleared').send();return
+        if cmd=='/rag':
+            query=tail.strip()
+            if not query:
+                await cl.Message(content='用法：`/rag <检索问题>`，例如 `/rag 静息态 EEG 预处理滤波规范`').send();return
+            if not getattr(s,'rag_enabled',False):
+                await cl.Message(content='RAG 知识库未启用。请设置环境变量 `EEG_RAG_BASE_URL`（例如 `http://127.0.0.1:8010`）后重启。').send();return
+            res=await asyncio.to_thread(s.query_rag,query)
+            await cl.Message(content=format_rag_result(res)).send();return
         if cmd=='/status':
-            await cl.Message(content=f'Session `{s.session_id}` · strategy `{s.strategy}` · file `{s.current_file}`').send();return
+            rag_state='enabled' if getattr(s,'rag_enabled',False) else 'disabled'
+            await cl.Message(content=f'Session `{s.session_id}` · strategy `{s.strategy}` · file `{s.current_file}` · rag: `{rag_state}`').send();return
         if cmd=='/sessions':
             rows=s.list_sessions()
             await cl.Message(content='\n'.join(f"- `{x['session_id']}` · {x['updated_at']}" for x in rows) or 'No sessions').send();return
         if cmd=='/use':
-            previous=s
             s=new_session(tail.strip())
             cl.user_session.set('eeg_session',s)
+            await panel(s)
             await cl.Message(content=f'Restored `{s.session_id}` · {len(s.get_history())} stored messages · file `{s.current_file}`. Use `/history` to display saved conversation.').send();return
         if cmd=='/history':
             hist=s.get_history(limit=30)

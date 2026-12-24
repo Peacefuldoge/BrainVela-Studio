@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 from .compat import EEGSession,STRATEGIES,check_core
+from .rag_format import format_rag_result,format_trace_citations,get_rag_env,session_rag_kwargs
 
 
 def main(argv=None):
@@ -15,15 +16,19 @@ def main(argv=None):
     parser.add_argument('--session-id',help='Restore a previous persistent Core session')
     parser.add_argument('--strategy',choices=STRATEGIES,default='react')
     parser.add_argument('--mode',choices=('chat','agent'),default='chat')
+    rag_env_url,rag_env_key=get_rag_env()
     parser.add_argument('--model',default=os.getenv('EEG_LLM_MODEL','qwen3-8b'))
     parser.add_argument('--base-url',default=os.getenv('EEG_LLM_BASE_URL','http://127.0.0.1:8000/v1'))
+    parser.add_argument('--rag-url',default=rag_env_url,help='EEG-Agent-RAG service base URL')
+    parser.add_argument('--rag-api-key',default=rag_env_key,help='EEG-Agent-RAG API key')
     parser.add_argument('--no-checkpoint',action='store_true')
     args=parser.parse_args(argv)
 
     def create(sid=None):
         return EEGSession(data_root=args.data_root,output_root=args.output_root,
                           strategy=args.strategy,model=args.model,base_url=args.base_url,
-                          checkpoint=not args.no_checkpoint,session_id=sid)
+                          checkpoint=not args.no_checkpoint,session_id=sid,
+                          **session_rag_kwargs(EEGSession,args.rag_url,args.rag_api_key))
 
     session=create(args.session_id)
     if args.input:session.set_file(args.input)
@@ -41,8 +46,8 @@ def main(argv=None):
         def ask(s):return input(s)
 
     mode=args.mode
-    show(f'EEG-Agent UI | session={session.session_id} | strategy={session.strategy}')
-    show('Commands: /chat /agent /file PATH /strategy NAME /sessions /use ID /runs /history /resume ID /approve ID /reject ID /edit ID JSON /status /clear /exit')
+    show(f'EEG-Agent UI | session={session.session_id} | strategy={session.strategy} | rag={"enabled" if getattr(session,"rag_enabled",False) else "disabled"}')
+    show('Commands: /chat /agent /file PATH /rag QUERY /strategy NAME /sessions /use ID /runs /history /resume ID /approve ID /reject ID /edit ID JSON /status /clear /exit')
 
     def render(events):
         record=None;streamed=False
@@ -73,6 +78,8 @@ def main(argv=None):
             show('Status: '+record['status'])
             if record.get('thread_id'):show('Thread: '+record['thread_id'])
             if record.get('manifest'):show('Trace: '+record['manifest'])
+            citations_md=format_trace_citations(record)
+            if citations_md:show('\n'+citations_md)
         return record
 
     while True:
@@ -87,7 +94,16 @@ def main(argv=None):
             if cmd=='/agent':mode='agent';show('Agent mode');continue
             if cmd=='/strategy':session.set_strategy(value.strip());show('Strategy: '+session.strategy);continue
             if cmd=='/file':show('Input: '+session.set_file(value.strip().strip('"\'')));continue
-            if cmd=='/status':show(f'session={session.session_id} mode={mode} strategy={session.strategy} file={session.current_file} endpoint={session.base_url}');continue
+            if cmd=='/rag':
+                query=value.strip()
+                if not query:show('Usage: /rag QUERY');continue
+                if not getattr(session,'rag_enabled',False):
+                    show('RAG is not enabled. Set EEG_RAG_BASE_URL (e.g. http://127.0.0.1:8010) or pass --rag-url.')
+                    continue
+                show(format_rag_result(session.query_rag(query)));continue
+            if cmd=='/status':
+                rag_state='enabled' if getattr(session,'rag_enabled',False) else 'disabled'
+                show(f'session={session.session_id} mode={mode} strategy={session.strategy} file={session.current_file} endpoint={session.base_url} rag={rag_state}');continue
             if cmd=='/clear':session.clear();show('Conversation history cleared');continue
             if cmd=='/sessions':
                 for x in session.list_sessions():show(f"{x['session_id']} | {x['strategy']} | {x['updated_at']}")

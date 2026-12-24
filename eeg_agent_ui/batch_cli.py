@@ -10,6 +10,7 @@ import os
 import sys
 from pathlib import Path
 from .compat import EEGSession, STRATEGIES,check_core
+from .rag_format import extract_trace_citations,get_rag_env,session_rag_kwargs
 
 
 def main(argv=None):
@@ -20,8 +21,11 @@ def main(argv=None):
     p.add_argument('--input',type=Path,help='Input EEG file')
     p.add_argument('--data-root',type=Path,required=True)
     p.add_argument('--output-root',type=Path,default=Path('./agent_runs'))
+    rag_env_url,rag_env_key=get_rag_env()
     p.add_argument('--model',default=os.getenv('EEG_LLM_MODEL','qwen3-8b'))
     p.add_argument('--base-url',default=os.getenv('EEG_LLM_BASE_URL','http://127.0.0.1:8000/v1'))
+    p.add_argument('--rag-url',default=rag_env_url,help='EEG-Agent-RAG service base URL')
+    p.add_argument('--rag-api-key',default=rag_env_key,help='EEG-Agent-RAG API key')
     p.add_argument('--session-id',help='Restore a previous Core session')
     p.add_argument('--thread-id',help='Resume an existing unfinished Core thread')
     approval=p.add_mutually_exclusive_group()
@@ -42,7 +46,8 @@ def main(argv=None):
     s=EEGSession(data_root=args.data_root,output_root=args.output_root,
                  strategy=args.strategy,model=args.model,base_url=args.base_url,
                  max_steps=args.max_steps,max_replans=args.max_replans,
-                 checkpoint=not args.no_checkpoint,session_id=args.session_id)
+                 checkpoint=not args.no_checkpoint,session_id=args.session_id,
+                 **session_rag_kwargs(EEGSession,args.rag_url,args.rag_api_key))
     if not args.thread_id:
         s.set_strategy(args.strategy)
         s.set_file(args.input)
@@ -62,10 +67,14 @@ def main(argv=None):
             result=ev['record']
     if result is None:
         raise RuntimeError('Core did not emit a final run record')
-    print(json.dumps({'session_id':s.session_id,'thread_id':result['thread_id'],
-                      'status':result['status'],'answer':result.get('answer',''),
-                      'pending':result.get('pending',[]),
-                      'manifest':result.get('manifest')},ensure_ascii=False,indent=2))
+    payload={'session_id':s.session_id,'thread_id':result['thread_id'],
+             'status':result['status'],'answer':result.get('answer',''),
+             'pending':result.get('pending',[]),
+             'manifest':result.get('manifest')}
+    citations=extract_trace_citations(result)
+    if citations:
+        payload['citations']=citations
+    print(json.dumps(payload,ensure_ascii=False,indent=2))
     if result['status']=='awaiting_approval':
         print('Approval required. Resume with --session-id ID --thread-id ID --approve or --reject.',file=sys.stderr)
         raise SystemExit(2)
