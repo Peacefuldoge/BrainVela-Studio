@@ -31,7 +31,7 @@ python -m pip install -e "../EEG-Agent-Core[agent,connectivity]" -e ".[all]" -e 
 ```
 
 - 仅使用本地分析可省略 RAG 安装项，启动时省略 `--local-rag`。已安装的命令行入口为 `eeg-agent-web`，也可运行 `python -m eeg_agent_ui.web_launcher`。两者使用当前环境中安装的 Core。
-- UI 和 Core 的配套版本为 0.4.2。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
+- 本整合分支配套 UI 和 Core 0.4.3，使用 RAG v0.4.2。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
 - 依赖与脚本由 [pyproject.toml](pyproject.toml) 管理。无需额外启动前端构建服务。Chainlit 启动时会把组件和样式组装到当前应用根目录的 `public/elements/EEGWorkspace.jsx`，请编辑 [组件源码](eeg_agent_ui/frontend/)。
 
 ## 数据和服务配置
