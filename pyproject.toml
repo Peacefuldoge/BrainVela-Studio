@@ -16,6 +16,7 @@ web = ["chainlit>=2.0,<3"]
 cli = ["rich>=13.7", "prompt-toolkit>=3.0"]
 all = ["chainlit>=2.0,<3", "rich>=13.7", "prompt-toolkit>=3.0"]
 dev = ["pytest>=8"]
+browser = ["pytest>=8", "playwright>=1.45"]
 
 [project.scripts]
 eeg-agent-chat = "eeg_agent_ui.chat_cli:main"
@@ -29,4 +30,4 @@ include = ["eeg_agent_ui*"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-eeg_agent_ui = ["*.jsx"]
+eeg_agent_ui = ["*.jsx", "frontend/*.jsx", "frontend/*.css", "samples/*.npz"]

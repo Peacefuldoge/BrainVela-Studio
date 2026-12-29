@@ -1,75 +1,589 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import {
+  Activity,
+  SlidersHorizontal,
+  BarChart3,
+  Images,
+  Columns2,
+  Layers,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FileText,
+  Upload,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  BookOpen,
+  MessageSquare,
+  Plus,
+  PanelLeft,
+  X,
+  RefreshCw,
+  Play,
+  Pin,
+  Download,
+  Search,
+  Settings2,
+  Info,
+  History,
+  ClipboardCheck,
+  Check,
+  ListChecks,
+  Maximize2,
+  Minimize2,
+  ExternalLink,
+  Send,
+  FileDown,
+  Sparkles,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  ScanLine,
+  CircleAlert,
+  Bot,
+  FileCheck2,
+  Network,
+} from "lucide-react";
+
+/* COMPONENTS */
 
 export default function EEGWorkspace() {
-  const [section, select] = useState("项目");
-  const [project, browse] = useState(null);
-  const [tools, toggle] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const chosen = project || props.project;
-  async function run(op, value = "") {
-    setBusy(true);
-    setError("");
-    try {
-      const reply = await callAction({ name: "workspace", payload: { op, value: String(value), session: props.session, source: props.source } });
-      if (reply && reply.success === false) setError("操作未完成，请重试。");
-    } catch (err) { setError(String(err)); }
-    finally { setBusy(false); }
+  const [state, setState] = useState(props.initial);
+  const [page, setPage] = useState("signal"),
+    [rail, setRail] = useState("files");
+  const [open, setOpen] = useState(() => window.innerWidth > 940);
+  // Chainlit remounts the custom element on some native chat messages.
+  // Preserve only the presentation mode within this browser tab and transport.
+  const nativeKey = "eeg-native-" + props.transport;
+  const [native, setNative] = useState(() => sessionStorage.getItem(nativeKey) === "1"),
+    [drawer, setDrawer] = useState("");
+  function switchMode(showNative) {
+    if (showNative) sessionStorage.setItem(nativeKey, "1");
+    else sessionStorage.removeItem(nativeKey);
+    setNative(showNative);
+    if (!showNative) act("sync", { reload: true });
   }
-  function action(label, op, value, active = false) {
-    return <button key={op + ":" + value} disabled={busy} aria-current={active || undefined} onClick={() => run(op, value)}>{label}</button>;
+  const [modal, setModal] = useState(null),
+    [alert, setAlert] = useState("");
+  const [busy, setBusy] = useState(""),
+    [live, setLive] = useState(null);
+  const busyRef = useRef(null),
+    rootRef = useRef(null),
+    autoPreview = useRef(null);
+  const [switching, setSwitching] = useState(false);
+  const [view, setView] = useState(defaultView),
+    [signal, setSignal] = useState(null);
+  const [detail, setDetail] = useState(null),
+    [qc, setQc] = useState(null);
+  const [review, setReview] = useState(null),
+    [draft, setDraft] = useState({});
+  const [fileQuery, setFileQuery] = useState(""),
+    [selected, setSelected] = useState([]);
+  const [assistText, setAssistText] = useState(""),
+    [evidence, setEvidence] = useState(null);
+  const [related, setRelated] = useState(null);
+  const [folder, setFolder] = useState("."),
+    [fit, setFit] = useState(false);
+  const scroll = useRef(null),
+    uploadField = useRef(null);
+  const record = state.record,
+    allowed = (tool) => state.enabled.includes(tool);
+  const isReady = record?.kind === "windowed" && !record.error;
+  const numeric = record?.settings || {};
+  const defaults = state.defaults;
+  const preDefaults = { ...defaults.preprocess_eeg, ...numeric };
+  const pre = { ...preDefaults, ...draft };
+  const currentTitle = baseName(state.source);
+  const hasTask = state.runs.some((r) => r.status === "awaiting_approval");
+  function closeSmall() {
+    if (window.innerWidth < 941) setOpen(false);
   }
-  return <div className="eeg-shell" data-tools={tools}>
-    <style>{`
-      .eeg-shell {color:inherit;font:inherit;--edge:hsl(var(--border));--surface:hsl(var(--background));--soft:hsl(var(--muted));}
-      .eeg-shell aside,.eeg-shell nav {background:var(--surface);padding:14px;overflow:auto}
-      .eeg-shell h2 {font-size:15px;font-weight:650;margin:4px 0 14px}
-      .eeg-shell h3 {font-size:12px;opacity:.72;margin:16px 0 5px}
-      .eeg-shell button,.eeg-shell select {font:inherit;font-size:14px;text-align:left;width:100%;padding:6px 8px;border-radius:5px;overflow-wrap:anywhere}
-      .eeg-shell select {background:var(--soft);color:inherit}
-      .eeg-shell button:hover,.eeg-shell button[aria-current=true] {background:var(--soft)}
-      .eeg-shell button:disabled {opacity:.5}
-      .eeg-shell nav {display:flex;gap:3px;padding:6px}
-      .eeg-shell p {font-size:13px;overflow-wrap:anywhere}
-      @media(min-width:1000px) {
-        body:has(.eeg-shell) #root {margin-left:252px;margin-right:206px}
-        body:has(.eeg-shell[data-tools=false]) #root {margin-right:0}
-        .eeg-shell nav,.eeg-shell aside {position:fixed;top:0;bottom:0;z-index:15}
-        .eeg-shell nav {left:0;width:56px;display:block;border-right:1px solid var(--edge)}
-        .eeg-shell nav button {text-align:center;padding:12px 0;font-size:13px}
-        .eeg-tree {left:56px;width:196px;border-right:1px solid var(--edge)}
-        .eeg-tools {right:0;width:206px;border-left:1px solid var(--edge)}
+  function go(next) {
+    setPage(next);
+    setAlert("");
+    closeSmall();
+    setFit(false);
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }
+  function change(key) {
+    setRail(key);
+    setOpen(true);
+    if (key === "results") go("results");
+  }
+  function enableDrawer(which) {
+    closeSmall();
+    setDrawer(which);
+    setAlert("");
+  }
+  function research(row) {
+    setRelated(row);
+    setEvidence(null);
+    enableDrawer("rag");
+  }
+  function message(error) {
+    return (error?.message || String(error)).replace(/^Error: /, "");
+  }
+  function applySignal(data, settings) {
+    setSignal(data);
+    const names = data.selected_channels;
+    setView((old) => {
+      let next = { ...old, ...settings, window: data.window, channels: names };
+      if (!names.includes(next.channel)) next.channel = names[0];
+      if (!data.bands.some((b) => b.name === next.band)) next.band = data.bands[0]?.name || "";
+      return next;
+    });
+  }
+  function applyState(next) {
+    const changed = next.ctx !== state.ctx;
+    if (changed) {
+      autoPreview.current = null;
+      setSignal(null);
+      setDetail(null);
+      setQc(null);
+      setView(defaultView());
+      setDraft({});
+      setReview(null);
+      setAlert("");
+      setFit(false);
+      setFileQuery("");
+      setRelated(null);
+      setEvidence(null);
+      if (next.session !== state.session) {
+        setDrawer("");
+        setSelected([]);
+        setAssistText("");
+        setEvidence(null);
+        setRail("files");
+        setFolder(".");
       }
-      @media(max-width:999px) {
-        .eeg-shell {border:1px solid var(--edge);border-radius:8px}
-        .eeg-shell nav {border-bottom:1px solid var(--edge)}
-        .eeg-shell aside {max-height:260px}
-      }`}</style>
-    <nav aria-label="工作区导航">{["项目","文件","结果"].map(name =>
-      <button key={name} aria-current={section === name} onClick={() => select(name)}>{name}</button>)}
-      <button aria-expanded={tools} onClick={() => toggle(!tools)}>工具</button>
-    </nav>
-    <aside className="eeg-tree"><h2>{section}</h2>
-      {section === "项目" && <>
-        <select aria-label="浏览项目" value={chosen} onChange={e => browse(e.target.value)}>{props.projects.map(name => <option key={name}>{name}</option>)}</select>
-        {action("＋ 新建项目", "new_project")}
-        <h3>项目对话</h3>
-        {props.chats.filter(chat => chat[1] === chosen).map(([id, group, title]) => action(title, "open_chat", id, id === props.session))}
-        {action("＋ 新建对话", "new_chat", chosen)}
-      </>}
-      {section === "文件" && <><h3>{props.project}</h3>{action("＋ 上传 EEG", "upload")}
-        {props.files.map(([path,name]) => action(name,"file",path,path === props.source))}
-        {!props.files.length && <p>项目中还没有文件</p>}</>}
-      {section === "结果" && <><h3>{props.project}</h3>{props.results.map(([id,title]) => action(title,"result",id))}
-        {!props.results.length && <p>尚无分析结果</p>}</>}
-    </aside>
-    {tools && <aside className="eeg-tools"><h2>记录与工具</h2><h3>当前记录</h3><p>{props.filename || "尚未选择文件"}</p>
-      {props.source ? <><h3>处理</h3>{action("检查记录","inspect")}{action("运行预处理","preprocess")}
-        {props.plots.length > 0 && <h3>可视化</h3>}{props.plots.map(([kind,label]) => action(label,"plot",kind))}</> :
-        action("上传 EEG","upload")}
-      <h3>知识库</h3>
-      {action(props.rag_enabled ? "检索文献/规范" : "检索文献/规范（未启用）", "rag_search")}
-    </aside>}
-    <p>{props.project} / {props.title}</p>{error && <p role="alert">{error}</p>}
-  </div>;
+      setPage("signal");
+      closeSmall();
+      if (scroll.current) scroll.current.scrollTop = 0;
+    }
+    setState(next);
+  }
+  async function act(op, values = {}, done = null) {
+    // A first preview can still be in progress when a user makes a choice.
+    if (busyRef.current?.op === "signal" && op !== "signal") await busyRef.current.ready;
+    if (busyRef.current) {
+      setAlert("操作仍在执行，可从任务栏查看进度。请在完成后重试。");
+      return;
+    }
+    let release;
+    busyRef.current = {
+      op,
+      ready: new Promise((resolve) => {
+        release = resolve;
+      }),
+    };
+    setSwitching(
+      ["file", "demo", "open", "upload", "configure", "project", "new_project", "chat", "new_chat"].includes(
+        op,
+      ),
+    );
+    setAlert("");
+    setLive(null);
+    setBusy(state.titles[values.tool] || opName[op] || "正在读取");
+    let poll = null,
+      active = true;
+    const pollLive = async () => {
+      if (!active) return;
+      try {
+        const x = await api({ op: "live", ctx: state.ctx });
+        if (active && x.title) setLive(x);
+      } catch {}
+      if (active) poll = setTimeout(pollLive, 600);
+    };
+    if (["ask", "confirm", "resume", "edit", "run"].includes(op)) poll = setTimeout(pollLive, 500);
+    try {
+      if (op === "upload") {
+        const uploads = [];
+        for (const file of values.files) {
+          const item = await apiClient.uploadFile(
+            file,
+            (percent) => setBusy("上传 " + file.name + " · " + Math.round(percent) + "%"),
+            props.transport,
+          ).promise;
+          uploads.push(item.id);
+        }
+        values = { uploads };
+      }
+      const reply = await api({ op, ctx: state.ctx, ...values });
+      if (reply.state) applyState(reply.state);
+      if (reply.error) throw Error(reply.error);
+      if (reply.signal && op !== "signal") applySignal(reply.signal, reply.view || {});
+      if (reply.review) {
+        setReview(reply.review);
+        setDrawer("");
+        setModal(null);
+      }
+      if (reply.file) downloadFile(reply.file);
+      if (done) done(reply);
+      return reply;
+    } catch (error) {
+      if (op === "confirm") setReview(null);
+      setAlert(message(error));
+    } finally {
+      active = false;
+      clearTimeout(poll);
+      setBusy("");
+      setLive(null);
+      setSwitching(false);
+      busyRef.current = null;
+      release();
+    }
+  }
+  function run(tool, params = {}, done = showDetail) {
+    return act("run", { tool, params }, (r) => done(r.detail));
+  }
+  function showDetail(value) {
+    if (!value) return;
+    setDetail(value);
+    setDrawer("");
+    setModal(null);
+    go("detail");
+  }
+  function openResult(id) {
+    act("result", { id }, (r) => {
+      setDrawer("");
+      setModal(null);
+      if (r.view) go("signal");
+      else showDetail(r.detail);
+    });
+  }
+  function choose(op, values) {
+    act(op, values, () => {
+      setModal(null);
+      setDrawer("");
+      go("signal");
+    });
+  }
+  function readSignal(changes = {}) {
+    const v = { ...view, ...changes };
+    return act(
+      "signal",
+      { window: v.window, channels: v.channels, max_windows: v.max_windows, zoom: v.zoom, offset: v.offset },
+      (r) => applySignal(r.signal, changes),
+    );
+  }
+  function tab(t) {
+    setView((v) => ({ ...v, tab: t }));
+    if (t === "qc" && !qc) run("assess_eeg_quality", {}, setQc);
+  }
+  function confirm() {
+    const current = review;
+    setReview(null);
+    act("confirm", { ticket: current.ticket }, (r) => {
+      if (r.detail) showDetail(r.detail);
+      else if (!r.review) enableDrawer("assistant");
+    });
+  }
+  function onUpload(e) {
+    const list = Array.from(e.target.files);
+    e.target.value = "";
+    if (!list.length) return;
+    if (
+      list.some((f) => f.size > props.upload_limit * 1024 * 1024) ||
+      list.reduce((a, f) => a + f.size, 0) > 512 * 1024 ** 2
+    ) {
+      setAlert("上传超过限制。可将记录放入数据根目录，再选择“浏览目录”。");
+      return;
+    }
+    choose("upload", { files: list });
+  }
+  function useUpload() {
+    if (!props.upload_enabled) {
+      setAlert("当前 Chainlit 禁用了上传，请使用数据目录。");
+      return;
+    }
+    uploadField.current?.click();
+  }
+  function askAbout(text) {
+    setAssistText(text);
+    enableDrawer("assistant");
+  }
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 940px)");
+    const sync = () => setOpen(!narrow.matches);
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (
+      record?.can_preview &&
+      !record.error &&
+      !signal &&
+      !native &&
+      !busy &&
+      !drawer &&
+      !modal &&
+      !review &&
+      ["signal", "pre"].includes(page) &&
+      autoPreview.current !== state.ctx
+    ) {
+      autoPreview.current = state.ctx;
+      readSignal();
+    }
+  }, [state.ctx, native, busy, page, drawer, modal, review]);
+  useEffect(() => {
+    const close = (e) => {
+      if (e.key === "Escape" && !modal && !drawer && !review) {
+        setFit(false);
+        closeSmall();
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [modal, drawer, review]);
+  useEffect(() => {
+    if (native) return;
+    const parent = rootRef.current;
+    const stop = (event) => {
+      if (event.key === "Tab" && parent) {
+        const scope = parent.querySelector(".e-mobile-only")?.getClientRects().length
+          ? parent.querySelector(".e-side")
+          : parent;
+        const nodes = Array.from(
+          scope.querySelectorAll(
+            "button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea,summary,a,[tabindex='0']",
+          ),
+        ).filter((n) => n.getClientRects().length);
+        if (parent.querySelector("dialog[open]") || !nodes.length) return;
+        if (!scope.contains(document.activeElement)) {
+          event.preventDefault();
+          nodes[event.shiftKey ? nodes.length - 1 : 0].focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === nodes[0]) {
+          event.preventDefault();
+          nodes[nodes.length - 1].focus();
+        }
+        if (!event.shiftKey && document.activeElement === nodes[nodes.length - 1]) {
+          event.preventDefault();
+          nodes[0].focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", stop);
+    return () => document.removeEventListener("keydown", stop);
+  }, [native]);
+  if (native)
+    return (
+      <button
+        type="button"
+        style={{
+          position: "fixed",
+          right: 18,
+          top: 60,
+          zIndex: 100,
+          background: "#075f58",
+          color: "#fff",
+          padding: "9px 14px",
+          borderRadius: 8,
+        }}
+        onClick={() => switchMode(false)}
+      >
+        返回 EEG 工作台
+      </button>
+    );
+  const ctx = {
+    state,
+    record,
+    pre,
+    preDefaults,
+    draft,
+    setDraft,
+    numeric,
+    defaults,
+    allowed,
+    isReady,
+    view,
+    setView,
+    signal,
+    readSignal,
+    tab,
+    act,
+    run,
+    go,
+    choose,
+    change,
+    setModal,
+    askAbout,
+    showDetail,
+    openResult,
+    detail,
+    review,
+    setReview,
+    confirm,
+    modal,
+    setAlert,
+    alert,
+    enableDrawer,
+    drawer,
+    setDrawer,
+    live,
+    busy,
+    qc,
+    setQc,
+    selected,
+    setSelected,
+    assistText,
+    setAssistText,
+    evidence,
+    setEvidence,
+    folder,
+    setFolder,
+    currentTitle,
+    useUpload,
+    fit,
+    setFit,
+    open,
+    setOpen,
+    rail,
+    setRail,
+    fileQuery,
+    setFileQuery,
+    research,
+    related,
+  };
+  const errors = alert && (
+    <div role="alert" className="e-error">
+      <CircleAlert size={16} />
+      <span>{alert}</span>
+      <Button icon={X} aria-label="忽略提示" kind="ghost" onClick={() => setAlert("")} />
+    </div>
+  );
+  return (
+    <div
+      ref={rootRef}
+      className={"eeg-app" + (open ? " expanded" : "") + (fit ? " focus" : "")}
+      data-testid="workbench"
+      aria-busy={!!busy}
+    >
+      <style>{/* STYLES */}</style>
+      <input
+        type="file"
+        hidden
+        multiple
+        ref={uploadField}
+        accept={[...state.extensions, ".eeg", ".vmrk", ".fdt"].join(",")}
+        onChange={onUpload}
+      />
+      <header className="e-top">
+        <div className="e-row e-brand">
+          <Button
+            kind="ghost"
+            icon={PanelLeft}
+            aria-label="切换资源栏"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          />
+          <span className="e-logo">
+            <Activity size={21} />
+          </span>
+          <b>EEG-Agent</b>
+        </div>
+        <div className="e-row e-crumb">
+          <span>工作台</span>
+          <ChevronRight size={14} />
+          <strong>{state.project}</strong>
+        </div>
+        <div className="e-row e-top-tools">
+          <Button
+            icon={RefreshCw}
+            kind="ghost"
+            aria-label="刷新工作区"
+            title="刷新工作区"
+            onClick={() => act("sync", { reload: true })}
+          />
+          <Button
+            icon={BookOpen}
+            kind="ghost"
+            onClick={() => {
+              setRelated(null);
+              enableDrawer("rag");
+            }}
+          >
+            知识库
+          </Button>
+          <Button icon={Bot} kind="tint" onClick={() => enableDrawer("assistant")}>
+            助手
+          </Button>
+          <Button
+            icon={ExternalLink}
+            kind="ghost e-native"
+            title="切换到原生聊天与命令"
+            aria-label="原生聊天"
+            disabled={!!busy}
+            onClick={() => switchMode(true)}
+          />
+        </div>
+      </header>
+      <div className="e-body">
+        {open && (
+          <>
+            <button type="button" className="e-mask" onClick={() => setOpen(false)} aria-label="收起资源栏" />
+            <Resources c={ctx} />
+          </>
+        )}
+        <div className="e-stage">
+          <nav className="e-nav" aria-label="分析分区">
+            {sections.map(([key, title, icon]) => (
+              <Button key={key} icon={icon} kind="nav" aria-pressed={page === key} onClick={() => go(key)}>
+                {title}
+              </Button>
+            ))}
+          </nav>
+          <main ref={scroll} className={"e-content" + (switching ? " e-switching" : "")} aria-busy={switching}>
+            {errors}
+            {page !== "results" && page !== "detail" && page !== "batch" && page !== "compare" && record && (
+              <RecordHead c={ctx} />
+            )}
+            {page === "results" ? (
+              <Results c={ctx} />
+            ) : page === "detail" && detail ? (
+              <ResultDetail c={ctx} />
+            ) : page === "batch" ? (
+              <Batch c={ctx} />
+            ) : page === "compare" ? (
+              <Compare c={ctx} />
+            ) : !record ? (
+              <Welcome c={ctx} />
+            ) : record.error ? (
+              <InputProblem c={ctx} />
+            ) : page === "pre" ? (
+              <Preprocess c={ctx} />
+            ) : page === "features" ? (
+              <Features c={ctx} />
+            ) : page === "gallery" ? (
+              <Gallery c={ctx} />
+            ) : (
+              <SignalDesk c={ctx} />
+            )}
+          </main>
+        </div>
+      </div>
+      <footer className="e-bottom">
+        <Button kind="ghost" icon={ListChecks} onClick={() => enableDrawer("jobs")}>
+          任务{hasTask ? " · 待审批" : ""}
+        </Button>
+        <div className="e-row e-progress" role="status">
+          <span className={busy ? "e-spin" : "e-dot"} />
+          {busy ? live?.title || busy : "就绪"}
+          {live?.progress && (
+            <span>
+              {live.progress.completed ?? live.progress.index} / {live.progress.total} ·{" "}
+              {baseName(live.progress.file)}
+            </span>
+          )}
+        </div>
+        <span className="e-footnote">本地工作区　·　仅供科研</span>
+      </footer>
+      {modal && <ModalContent c={ctx} errors={errors} />}
+      {drawer && <Drawer c={ctx} errors={errors} />}
+      {review && <Confirmation c={ctx} errors={errors} />}
+    </div>
+  );
 }

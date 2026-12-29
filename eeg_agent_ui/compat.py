@@ -2,20 +2,59 @@
 
 UI may be upgraded independently as long as the installed core is compatible.
 """
+
 from __future__ import annotations
 
 
 def check_core():
     try:
+        from eeg_agent import STRATEGIES, SUPPORTED_RAW, EEGSession
         from eeg_agent import __version__ as core_version
-        from eeg_agent import EEGSession, STRATEGIES, SUPPORTED_RAW
     except ImportError as exc:
-        raise RuntimeError('Missing EEG-Agent Core: install eeg-agent-core[agent] first.') from exc
-    major_minor = tuple(int(x) for x in core_version.split('.')[:2])
+        raise RuntimeError("Missing EEG-Agent Core: install eeg-agent-core[agent] first.") from exc
+    major_minor = tuple(int(x) for x in core_version.split(".")[:2])
     if major_minor != (0, 4):
-        raise RuntimeError(f'EEG-Agent UI 0.4.x requires EEG-Agent Core >=0.4.0,<0.5; found {core_version}')
+        raise RuntimeError(
+            f"EEG-Agent UI 0.4.x requires EEG-Agent Core >=0.4.0,<0.5; found {core_version}"
+        )
     return EEGSession, STRATEGIES, SUPPORTED_RAW
 
 
 # Lazy bindings are not needed here: core imports no UI or model until used.
 EEGSession, STRATEGIES, SUPPORTED_RAW = check_core()
+
+
+def check_web_core():
+    """The CLI still works with the earlier 0.4 API. The Web tools need the new contracts."""
+    check_core()
+    try:
+        from inspect import signature
+
+        from eeg_agent import batch, preview, quality_reports, science
+        from eeg_agent.persistence import SessionStore
+        from eeg_agent.schema import QcArgs
+
+        if (
+            not all(
+                callable(entry)
+                for entry in (
+                    preview.inspect_numeric,
+                    preview.signal_preview,
+                    preview.compare_recordings,
+                    batch.preview_batch,
+                    batch.preprocess_dataset,
+                    science.effective_window,
+                    EEGSession.select_output,
+                    SessionStore.run_is_active,
+                    quality_reports.read_verified_reports,
+                )
+            )
+            or "input_sfreq" not in QcArgs.model_fields
+            or "input_proof" not in signature(EEGSession.resume_run).parameters
+            or "zoom" not in signature(preview.signal_preview).parameters
+        ):
+            raise AttributeError("incomplete workbench API")
+    except (ImportError, AttributeError) as exc:
+        raise RuntimeError(
+            "当前 EEG-Agent Core 缺少工作台接口，请在同一环境安装配套的 EEG-Agent-Core 工作区版本。"
+        ) from exc
