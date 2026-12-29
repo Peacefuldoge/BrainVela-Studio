@@ -31,6 +31,9 @@ function Results({ c }) {
         </div>
       }
     >
+      {items.some((r) => chosen.includes(r.id) && r.tool === "transform_eeg") && (
+        <Note>变换报告包含分析片段和完整系数，分享前请核对数据权限。</Note>
+      )}
       <div className="e-row spread">
         <input
           className="e-search"
@@ -562,6 +565,14 @@ function ResultDetail({ c, row = c.detail, compact = false }) {
         )}
         {row.status === "failed" ? (
           <Note warn>{r.error || "此步骤未完成"}</Note>
+        ) : tool === "compare_transforms" ? (
+          <TransformDeltas data={r} />
+        ) : tool === "transform_eeg" ? (
+          r.plots?.length ? (
+            <TransformResult c={c} row={row} compact={compact} />
+          ) : (
+            <Table head={["指标", "值"]} rows={Object.entries(r.summary || {})} />
+          )
         ) : tool === "analyze_connectivity" ? (
           <MatrixResult c={c} row={row} />
         ) : tool === "extract_features" ? (
@@ -650,7 +661,14 @@ function ResultDetail({ c, row = c.detail, compact = false }) {
             ))}
           </div>
         )}
-        <Details data={{ 输入: row.source, 参数: row.parameters, 任务: row.run_id, 结果: r }} />
+        <Details
+          data={{
+            输入: row.source,
+            参数: row.parameters,
+            任务: row.run_id,
+            结果: tool === "transform_eeg" ? { ...r, plots: undefined } : r,
+          }}
+        />
       </Panel>
     </div>
   );

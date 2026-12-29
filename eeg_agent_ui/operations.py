@@ -36,9 +36,12 @@ def parameters(session, tool, values, source=None, settings=None):
                 values["plots"] = ",".join(dict.fromkeys(names))
         for k, v in (settings or {}).items():
             if k in NUMERIC_INPUTS and k in spec.args.model_fields:
-                values.setdefault(k, v)
+                if tool == "transform_eeg" and values.get(k) not in (None, v):
+                    raise ValueError("变换须沿用当前输入设置，请在记录信息中调整")
+                if values.get(k) is None:
+                    values[k] = v
         values["source"] = str(source)
-    return spec.args.model_validate(values).model_dump(mode="json")
+    return spec.args.model_validate(values).model_dump(mode="json", exclude_none=tool == "transform_eeg")
 
 
 @dataclass

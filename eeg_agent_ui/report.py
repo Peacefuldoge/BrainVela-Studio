@@ -42,6 +42,11 @@ FIELDS = {
     "qc_paired_windows": "匹配窗口",
     "paired_windows": "匹配窗口",
     "method": "方法",
+    "channel": "通道",
+    "detrend": "去趋势方式",
+    "n_samples": "片段点数",
+    "start_sec": "起点 (s)",
+    "duration_sec": "实际时长 (s)",
     "completed": "完成",
     "failed": "失败",
     "pending": "待处理",
@@ -66,7 +71,7 @@ SETTINGS = {
     "ica_mode": "ICA 模式",
     "min_keep_fraction": "最低保留比例",
     "input_sfreq": "指定输入采样率 (Hz)",
-    "method": "连接方法",
+    "method": "方法",
     "bands": "频带 (Hz)",
     "max_windows": "抽样上限",
     "max_raw_seconds": "秒数上限",
@@ -107,10 +112,36 @@ def table(headers, rows):
     return f"<table><thead><tr>{labels}</tr></thead><tbody>{body}</tbody></table>"
 
 
+def transform_delta(data):
+    def heading(key, side):
+        r = data[side]
+        if r["kind"] == "counts":
+            start = f"第 {r['start_sample']+1} 点"
+        else:
+            window = f"第 {r['window']+1} 窗 · " if r["kind"] == "windowed" else ""
+            start = f"{window}{r['start_sample']/r['sfreq']:.6g} s"
+        return f"{key} · {r['method'].upper()} · {r['channel']} · {start}"
+
+    rows = [(r["label"], r["left"], r["right"], r["delta"]) for r in data["metrics"]]
+    warnings = "".join(f"<aside>{text(w)}</aside>" for w in data["warnings"])
+    return "<h2>变换对比</h2>" + warnings + table(
+        ["指标", heading("A", "left"), heading("B", "right"), "B − A"], rows
+    )
+
+
 def summary(row):
     data = row["result"]
     params = row["parameters"]
     info = []
+    if row.get("tool") == "compare_transforms" and "metrics" in data:
+        info.append(transform_delta(data))
+    if row.get("tool") == "transform_eeg" and "summary" in data:
+        info.append("<aside>含分析片段和完整系数，分享前请先核对数据授权。</aside>")
+        if data.get("kind") == "counts":
+            info.append(f"<p>未标定计数 · 起始采样点 {int(data['start_sample'])+1}</p>")
+        if data.get("kind") == "windowed":
+            info.append(f"<p>第 {int(data['window'])+1} 窗，时间相对于该窗起点。</p>")
+        info.append(table(["变换指标", "结果"], list(data["summary"].items())))
     if row.get("related_id"):
         info.append(f"<p>关联分析结果 #{int(row['related_id'])}</p>")
     items = [

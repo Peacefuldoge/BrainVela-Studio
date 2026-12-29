@@ -33,12 +33,19 @@ def check_web_core():
         from eeg_agent import batch, egi, lemon, mat, preview, quality_reports, science
         from eeg_agent.persistence import SessionStore
         from eeg_agent.schema import QcArgs
+        from eeg_agent.transform_catalog import transform_catalog
+        from eeg_agent.transform_compare import compare_transforms
+        from eeg_agent.transforms import run_transform, transform_info
 
         if (
             not all(
                 callable(entry)
                 for entry in (
                     preview.inspect_numeric,
+                    transform_catalog,
+                    compare_transforms,
+                    transform_info,
+                    run_transform,
                     egi.check_egi,
                     lemon.unpack_lemon,
                     mat.matrix_header,

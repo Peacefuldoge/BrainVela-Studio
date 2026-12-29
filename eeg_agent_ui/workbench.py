@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Lock
 
 from eeg_agent import STRATEGIES, SUPPORTED_RAW
+from eeg_agent.transform_catalog import transform_catalog
 
 from eeg_agent_ui import catalog, counts, operations, outputs, records, views
 from eeg_agent_ui.workspace import Workspace, json_value
@@ -128,6 +129,7 @@ class Workbench:
                 "titles": catalog.TITLES,
                 "defaults": catalog.defaults(s),
                 "plots": catalog.PLOT_GROUPS,
+                "transforms": transform_catalog(sample_domain=bool(self.record and self.record["kind"] == "counts")),
                 "samples": records.SAMPLES,
                 "extensions": sorted(SUPPORTED_RAW | {".gz", ".txt"}),
                 "data_root": str(s.data_root),
@@ -162,6 +164,11 @@ class Workbench:
             raise ValueError("当前记录已改变，请刷新后重试")
         if self.record.get("output_sha256") or self.record.get("sample"):
             records.verified_path(self.session, self.record)
+        if self.record.get("digest") and self.record["kind"] == "counts":
+            from eeg_agent.reproducibility import sha256_file
+
+            if sha256_file(Path(self.session.current_file)) != self.record["digest"]:
+                raise ValueError("计数文件已更改，请重新打开")
 
     def _parse(self, tool, params):
         if tool not in self.enabled:
@@ -262,6 +269,8 @@ class Workbench:
                 pair.append(row)
             else:
                 pair.append(outputs.present(self.session.output_root, row))
+        if comparison := outputs.transform_pair(self.session.output_root, pair):
+            pair[0]["transform_comparison"] = comparison
         return pair
 
     def _result(self, row):
@@ -474,6 +483,13 @@ class Workbench:
             self.refresh()
         elif op == "signal":
             return {"signal": self._signal(p)}
+        elif op == "transform_info":
+            from eeg_agent.transforms import transform_info
+
+            self._require_current()
+            if "transform_eeg" not in self.enabled:
+                raise ValueError("请先选择有效的 EEG 记录或三列计数文件")
+            return {"info": transform_info(s.tools, s.current_file, **self.record["settings"])}
         elif op == "pin_view":
             self._pin_view(p["view"])
         elif op == "pin":
@@ -482,6 +498,14 @@ class Workbench:
             response = self._result(self.db.result(self.project, p["id"]))
         elif op == "pair":
             return {"pair": self._pair(p["ids"])}
+        elif op == "transform_plot":
+            from eeg_agent_ui.transform_results import plots
+
+            row = self.db.result(self.project, p["id"])
+            if row["tool"] != "transform_eeg" or row["status"] != "completed" or p.get("plot") is None:
+                raise ValueError("请选择已完成的变换结果")
+            return {"plot": plots(s.output_root, row["result"], index=p["plot"],
+                                  bounds=(p.get("xmin"), p.get("xmax")))[0]}
         elif op == "matrix":
             return {
                 "matrix": outputs.matrix(

@@ -57,6 +57,10 @@ def present(root, row):
     if row.get("status") == "failed":
         return info
     try:
+        if row.get("tool") == "transform_eeg":
+            from eeg_agent_ui.transform_results import plots
+
+            info["result"] = dict(result, plots=plots(root, result))
         if row.get("tool") == "batch_preprocess":
             info["batch"] = batch_files(root, result)
         if row.get("tool") == "extract_features":
@@ -132,17 +136,29 @@ def _archive(target):
         path.replace(target)
 
 
+def transform_pair(root, rows):
+    if len(rows) != 2 or not all(r["tool"] == "transform_eeg" and r["result"].get("transform_ref") for r in rows):
+        return None
+    from eeg_agent.transform_compare import compare_transforms
+
+    return compare_transforms(root, *(r["result"]["transform_ref"] for r in rows))
+
+
 def export_bundle(root, rows, *, get_view=None):
     """Package HTML with relative figure links, parameters and derived tables.
 
-    Raw uploads and signal NPZs are not included. Users can explicitly download
-    processed signals separately. Core manifests can include local paths.
+    Raw uploads and recording NPZs are excluded. Transform bundles contain
+    the selected segment and complete coefficients. Manifests can include local paths.
     """
     if not 1 <= len(rows) <= 50:
         raise ValueError("请选择 1 至 50 项结果")
     target = output_dir(root, "reports") / f"EEG-{uuid.uuid4().hex[:12]}.zip"
     parts = [report.HEAD]
     with _archive(target) as z:
+        if comparison := transform_pair(root, rows):
+            parts.append(report.transform_delta(comparison))
+            z.writestr("comparison.json", encode(comparison))
+            parts.append('<a href="comparison.json">对比数据</a>')
         for row in rows:
             folder = f"result-{int(row['id'])}"
             parts.append(
@@ -152,6 +168,14 @@ def export_bundle(root, rows, *, get_view=None):
             parts.append(report.summary(row))
             z.writestr(f"{folder}/result.json", encode(row))
             parts.append(f'<a href="{folder}/result.json">结果与参数</a>')
+            transform = row.get("tool") == "transform_eeg" and row.get("status") != "failed"
+            if transform:
+                from eeg_agent_ui.transform_results import overview_png, plots
+
+                charts = plots(root, row["result"])
+                z.writestr(f"{folder}/overview.png", overview_png(row["result"], charts))
+                parts.append(f'<img src="{folder}/overview.png" alt="信号变换">')
+                parts.append("<p>" + escape(charts[1]["title"]) + " · CSV 对应主图，NPZ 包含所有数组。</p>")
             if row.get("tool") == "view":
                 from eeg_agent_ui.views import plot_png
 
@@ -164,7 +188,9 @@ def export_bundle(root, rows, *, get_view=None):
                 if p is None:
                     parts.append("<aside>一份伴随文件不可用，请核对输出目录。</aside>")
                     continue
-                if p.suffix.lower() == ".npz":
+                if p.suffix.lower() == ".npz" and not (
+                    transform and p == verified(root, row["result"], "transform_npz")
+                ):
                     continue
                 dest = f"{folder}/{p.name}"
                 z.write(p, dest)

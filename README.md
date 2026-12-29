@@ -1,5 +1,7 @@
 # EEG-Agent 工作台
 
+**信号变换** 可直接分析连续记录或单个窗口。选择通道、片段和方法后点击 **运行变换**。支持 FFT、STFT、CWT、Morlet、DWT、WPD、EMD、EEMD、CEEMDAN、Hilbert 与 HHT。参阅[变换、对照和导出指南](docs/transforms.zh-CN.md)。
+
 在本地选择一条 EEG 记录即可查看波形、做质控、配置预处理、分析特征与连接，并从项目结果区找回图表和报告。界面通过 Python 调用配套的 EEG-Agent-Core。直接分析、导出和批处理可独立于模型运行。适用于受信任的单用户科研环境。
 
 [操作与架构手册](docs/workbench.zh-CN.md) · [原始评审及 P0–P3 路线图](docs/architecture-and-ui-roadmap.zh-CN.md) · [实施与验收清单](docs/superpowers/plans/2026-12-29-eeg-workbench.md)
@@ -29,7 +31,7 @@ python -m pip install -e "../EEG-Agent-Core[agent,connectivity]" -e ".[all]" -e 
 ```
 
 - 仅使用本地分析可省略 RAG 安装项，启动时省略 `--local-rag`。已安装的命令行入口为 `eeg-agent-web`，也可运行 `python -m eeg_agent_ui.web_launcher`。两者使用当前环境中安装的 Core。
-- UI 和 Core 的包版本仍为 0.4.1。终端使用 0.4.x 接口，**新版 Web 需要配套工作树**。启动时还会检测数值预览、批次、审批和报告校验接口。若出现缺少接口提示，请核对所用 Python 环境及相邻源码。
+- UI 和 Core 的配套版本为 0.4.2。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
 - 依赖与脚本由 [pyproject.toml](pyproject.toml) 管理。无需额外启动前端构建服务。Chainlit 启动时会把组件和样式组装到当前应用根目录的 `public/elements/EEGWorkspace.jsx`，请编辑 [组件源码](eeg_agent_ui/frontend/)。
 
 ## 数据和服务配置

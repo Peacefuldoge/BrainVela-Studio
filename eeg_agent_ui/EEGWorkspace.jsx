@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Activity,
+  Waves,
   SlidersHorizontal,
   BarChart3,
   Images,
@@ -77,6 +78,7 @@ export default function EEGWorkspace() {
     [signal, setSignal] = useState(null);
   const [detail, setDetail] = useState(null),
     [qc, setQc] = useState(null);
+  const [transform, setTransform] = useState(null);
   const [review, setReview] = useState(null),
     [draft, setDraft] = useState({});
   const [fileQuery, setFileQuery] = useState(""),
@@ -140,6 +142,7 @@ export default function EEGWorkspace() {
     if (changed) {
       autoPreview.current = null;
       setSignal(null);
+      setTransform(null);
       setDetail(null);
       setQc(null);
       setView(defaultView());
@@ -402,6 +405,8 @@ export default function EEGWorkspace() {
     view,
     setView,
     signal,
+    transform,
+    setTransform,
     readSignal,
     tab,
     act,
@@ -553,6 +558,8 @@ export default function EEGWorkspace() {
               <Welcome c={ctx} />
             ) : record.error ? (
               <InputProblem c={ctx} />
+            ) : page === "transforms" ? (
+              <TransformDesk key={state.ctx} c={ctx} />
             ) : record.kind === "counts" ? (
               <CountPreview key={state.ctx} c={ctx} />
             ) : page === "pre" ? (

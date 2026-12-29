@@ -11,6 +11,8 @@ TITLES = {
     "compare_eeg_quality": "处理前后质控",
     "inspect_output_metadata": "处理参数与来源",
     "analyze_spectrum": "频谱统计",
+    "transform_eeg": "信号变换",
+    "compare_transforms": "变换对比",
     "analyze_connectivity": "功能连接",
     "extract_features": "提取特征",
     "visualize_eeg": "生成图表",
@@ -49,7 +51,7 @@ def defaults(session):
     """Expand defaults including default factories, without a file or an LLM."""
     result = {}
     for name, spec in session.tools.registry.items():
-        if name not in TITLES:
+        if name not in TITLES or name == "compare_transforms":
             continue
         if name == "batch_preprocess":
             args = {"source_dir": "."}
@@ -65,8 +67,10 @@ def available(session, record):
     tools = {"batch_preprocess"}
     if session.rag_enabled:
         tools.add("lookup_eeg_evidence")
-    if record and not record.get("error") and record.get("kind") != "counts":
-        tools.update({"inspect_eeg", "validate_eeg", "assess_eeg_quality"})
+    if record and not record.get("error") and record.get("kind") == "counts":
+        tools.add("transform_eeg")
+    elif record and not record.get("error"):
+        tools.update({"inspect_eeg", "validate_eeg", "assess_eeg_quality", "transform_eeg"})
         if record["kind"] == "continuous":
             tools.update(CONTINUOUS)
         if record["kind"] == "windowed":

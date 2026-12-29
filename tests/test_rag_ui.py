@@ -15,7 +15,11 @@ from eeg_agent_ui.rag_format import (
 
 
 def test_version_matches_pyproject():
-    assert eeg_agent_ui.__version__ == "0.4.1"
+    import tomllib
+    from pathlib import Path
+
+    project = Path(__file__).parents[1] / "pyproject.toml"
+    assert eeg_agent_ui.__version__ == tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
 
 
 def test_format_rag_result_renders_citations_and_snippets():

@@ -1361,3 +1361,203 @@
 .eeg-app .e-metrics .series-1 {
   background: var(--sea);
 }
+
+/* Signal transforms. Widths follow the plot panel so paired and single
+   results keep their own axes and legend even on the same desktop. */
+.eeg-app .e-tf-desk {
+  container-type: inline-size;
+}
+.eeg-app .e-tf-methods {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px clamp(14px, 2vw, 30px);
+}
+.eeg-app .e-tf-family {
+  display: grid;
+  gap: 5px;
+}
+.eeg-app .e-tf-family .e-row,
+.eeg-app .e-tf-tabs {
+  gap: 5px;
+}
+.eeg-app .e-tf-family .e-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.eeg-app .e-tf-setup {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.42fr) minmax(0, 0.58fr);
+  align-items: start;
+  border: 0;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+}
+.eeg-app .e-tf-setup > div {
+  display: grid;
+  gap: 12px;
+}
+.eeg-app .e-tf-setup > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.eeg-app .e-tf-setup > div > .e-row {
+  min-height: 30px;
+}
+.eeg-app .e-tf-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.eeg-app .e-tf-fields small {
+  margin-top: 4px;
+}
+.eeg-app .e-tf-ready,
+.eeg-app .e-tf-context strong,
+.eeg-app .e-tf-readout b {
+  color: var(--sea);
+  overflow-wrap: anywhere;
+}
+.eeg-app small.e-tf-warning {
+  color: var(--amber);
+}
+.eeg-app .e-tf-ready {
+  flex: 1 1 180px;
+}
+.eeg-app .e-tf-actions > .e-row {
+  flex: 1 1 430px;
+}
+.eeg-app .e-tf-actions .e-field {
+  flex-direction: row;
+  align-items: center;
+  width: min(385px, 100%);
+}
+.eeg-app .e-tf-actions .e-field > span {
+  white-space: nowrap;
+  flex: none;
+}
+.eeg-app .e-tf-actions select {
+  min-width: 0;
+  padding-block: 6px;
+}
+.eeg-app .e-tf-result {
+  gap: 12px;
+}
+.eeg-app .e-tf-context,
+.eeg-app .e-tf-readout {
+  font-size: 13px;
+}
+.eeg-app .e-tf-context .e-row {
+  gap: 5px 14px;
+}
+.eeg-app .e-tf-context > small {
+  margin-top: 5px;
+}
+.eeg-app .e-tf-readout {
+  background: var(--wash);
+  border-radius: 6px;
+  padding: 5px 10px;
+  gap: 4px 13px;
+  overflow-wrap: anywhere;
+}
+.eeg-app .e-tf-zoom {
+  flex-wrap: nowrap;
+  font-size: 12px;
+}
+.eeg-app .e-tf-zoom span {
+  text-align: center;
+  min-width: 4ch;
+}
+.eeg-app .e-tf-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 7px;
+}
+.eeg-app .e-tf-figure {
+  position: relative;
+}
+.eeg-app .e-tf-figure svg {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.eeg-app .e-tf-figure svg:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+.eeg-app .e-tf-figure canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.eeg-app .e-tf-legend {
+  justify-content: flex-end;
+}
+.eeg-app .e-tf-legend select {
+  width: auto;
+  max-width: 100%;
+  margin-right: auto;
+  min-height: 30px;
+  font-size: 12px;
+}
+.eeg-app .e-tf-legend i {
+  height: 9px;
+  border-radius: 2px;
+  flex: 0 1 160px;
+}
+.eeg-app .e-tf-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  padding: 12px 14px;
+  gap: 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 750px) {
+  .eeg-app .e-tf-setup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .eeg-app .e-tf-setup > div + div {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 12px 0 0;
+  }
+}
+@container (max-width: 525px) {
+  .eeg-app .e-tf-methods {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 6px;
+    align-items: start;
+  }
+  .eeg-app .e-tf-family .e-btn {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .eeg-app .e-tf-fields {
+    gap: 12px 9px;
+  }
+}
+@media (max-width: 700px) {
+  .eeg-app .e-nav {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .eeg-app .e-btn.nav {
+    grid-column: span 3;
+  }
+  .eeg-app .e-btn.nav:nth-child(n + 5) {
+    grid-column: span 4;
+  }
+}
+@media (max-width: 380px) {
+  .eeg-app .e-btn.nav svg {
+    display: none;
+  }
+}

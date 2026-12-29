@@ -158,6 +158,7 @@ function methodQuery(row) {
   if (!row) return "";
   const questions = {
     analyze_spectrum: "Welch 功率谱、频带功率和相对功率的单位与分母是什么？",
+    transform_eeg: "信号变换 " + row.parameters?.method + " 的参数、读数和适用范围是什么？",
     assess_eeg_quality: "快速质控的平坦窗、高幅窗与工频阈值如何解读？",
     compare_eeg_quality: "配对质控怎样对齐通道和时间？哪些条件下不可比较？",
     analyze_connectivity: "功能连接 " + row.parameters?.method + " 的计算依据和解释限制是什么？",
@@ -263,6 +264,56 @@ function Knowledge({ c }) {
     </div>
   );
 }
+function TransformPrompts({ c, set }) {
+  if (!c.allowed("transform_eeg") || c.state.mode !== "agent") return null;
+  const info = transformInput(c);
+  const draft = info?.channels?.length ? transformDraft(c, info) : null;
+  const spec = c.state.transforms?.find((m) => m.method === draft?.method);
+  const config = spec && transformParams(draft, spec, info);
+  const params = config?.valid ? config.params : null;
+  const counts = c.record?.kind === "counts";
+  const span = params
+    ? Object.fromEntries(
+        ["channel", "start_sample", "sample_count", "start_sec", "duration_sec", "window", "detrend"]
+          .filter((k) => k in params)
+          .map((k) => [k, params[k]]),
+      )
+    : { detrend: "constant" };
+  const other = info?.channels?.find((name) => name !== span.channel);
+  const task = (p) =>
+    "请直接对 $input 调用 transform_eeg，参数为 " +
+    JSON.stringify(p) +
+    "。说明实际区间、单位、结果和限制。" +
+    (counts ? "未标定，仅按计数和周期/采样点解释。" : "");
+  return (
+    <>
+      <Button kind="small" onClick={() => set(task(params || { ...span, method: "fft" }))}>
+        {params ? "带入 " + params.method.toUpperCase() + " 参数" : "分析 FFT"}
+      </Button>
+      <Button
+        kind="small"
+        onClick={() => set(task({ ...span, method: "hht", decomposition: "emd" }) + "核对各 IMF 和边际谱。")}
+      >
+        分析 HHT
+      </Button>
+      {other && span.channel && (
+        <Button
+          kind="small"
+          onClick={() =>
+            set(
+              task({ ...span, method: "fft" }) +
+                "再对通道 " +
+                JSON.stringify(other) +
+                " 使用相同区间和参数做 FFT。最后调用 compare_transforms 对比两次变换的主峰，说明 B 减 A 的差值。",
+            )
+          }
+        >
+          对比两通道频谱
+        </Button>
+      )}
+    </>
+  );
+}
 function Assistant({ c }) {
   const { state: s, assistText: text, setAssistText: set } = c;
   const [recent, update] = useState("");
@@ -322,7 +373,8 @@ function Assistant({ c }) {
             解释当前窗口
           </Button>
         )}
-        {s.source && (
+        <TransformPrompts c={c} set={set} />
+        {s.source && c.record?.kind !== "counts" && (
           <Button
             kind="small"
             onClick={() => set("请先评估当前记录的质量，列出可核对的证据、异常通道和参数建议。")}

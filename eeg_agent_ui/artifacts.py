@@ -11,6 +11,7 @@ ARTIFACTS = {
     "report_html": ".html",
     "summary_json": ".json",
     "features_npz": ".npz",
+    "transform_npz": ".npz",
     "matrix_npz": ".npz",
     "output_csv": ".csv",
     "quality_comparison_html": ".html",

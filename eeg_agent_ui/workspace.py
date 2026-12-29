@@ -260,6 +260,12 @@ class Workspace:
         related_id=None,
     ):
         result = bind_artifacts(self.path.parent, result)
+        if tool == "transform_eeg" and result.get("channel"):
+            where = (f"点 {result['start_sample'] + 1}" if result.get("kind") == "counts"
+                     else f"{result['start_sec']:g} s")
+            title = f"{result['method'].upper()} · {result['channel']} · {where}"
+            if result.get("kind") == "windowed":
+                title += f" · 窗 {result['window'] + 1}"
         with self.connect() as db:
             cursor = db.execute(
                 """
@@ -293,7 +299,8 @@ class Workspace:
 
     def results(self, project):
         return self.rows(
-            """SELECT id,title,source,tool,session_id,run_id,origin,created,status,pinned,related_id
+            """SELECT id,title,source,tool,session_id,run_id,origin,created,status,pinned,related_id,
+                          CASE WHEN tool='transform_eeg' THEN json_extract(result, '$.kind') END AS transform_kind
                           FROM results WHERE project=? ORDER BY pinned DESC,id DESC""",
             (project,),
         )

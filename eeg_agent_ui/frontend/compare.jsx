@@ -108,6 +108,7 @@ function TwinView({ pair, c, close }) {
           ),
         )}
       </div>
+      <TransformDeltas data={pair[0].transform_comparison} />
     </div>
   );
 }

@@ -509,7 +509,28 @@ def model_url():
             end = "stop"
             reply = {"role": "assistant", "content": "模拟回复 · 已收到消息。"}
             if body.get("tools"):
-                if body["messages"][-1]["role"] == "tool":
+                transform = any(
+                    m["role"] == "user" and "调用 transform_eeg" in m["content"]
+                    for m in body["messages"]
+                )
+                if transform:
+                    results = [m for m in body["messages"] if m["role"] == "tool"]
+                    if len(results) == 3:
+                        reply["content"] = "模拟回复 · 两次变换和对照已完成。"
+                    else:
+                        end = "tool_calls"
+                        step = len(results)
+                        name = "transform_eeg" if step < 2 else "compare_transforms"
+                        args = (
+                            {"source": "$input", "method": "fft", "channel": ["C4", "F3"][step]}
+                            if step < 2 else {"left": "$E1.transform_ref", "right": "$E2.transform_ref"}
+                        )
+                        reply = {"role": "assistant", "content": "", "tool_calls": [{
+                            "id": "spectral-" + str(step),
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(args)}
+                        }]}
+                elif body["messages"][-1]["role"] == "tool":
                     reply["content"] = "模拟回复 · 预处理工具已返回。"
                 else:
                     end = "tool_calls"

@@ -1,6 +1,7 @@
 // Small controls shared across all functional areas.
 const sections = [
   ["signal", "信号分析", Activity],
+  ["transforms", "信号变换", Waves],
   ["pre", "预处理", SlidersHorizontal],
   ["features", "特征", BarChart3],
   ["gallery", "图表报告", Images],
@@ -70,6 +71,7 @@ const opName = {
   prepare: "正在校验处理方案",
   confirm: "执行中",
   signal: "正在读取信号",
+  transform_info: "正在读取变换所需的通道信息",
   ask: "助手正在处理",
   open: "正在读取文件",
   demo: "正在打开示例",
