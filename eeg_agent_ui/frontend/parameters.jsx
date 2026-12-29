@@ -285,7 +285,7 @@ function InputPreview({ c }) {
         {power ? <Spectrum c={c} /> : <TraceChart c={c} />}
         <ChannelPicker c={c} />
         <small>窗口数会受有效区间、注释、步长及剔除规则影响。输出质控中可核对保留情况。</small>
-        {d.unit_assumed && <Note warn>文件未提供单位，输入预览按 {d.source_unit} 读取。请先确认单位。</Note>}
+        <UnitWarning signal={d} />
       </Panel>
     </div>
   );

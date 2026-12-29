@@ -349,6 +349,33 @@ def test_directory_batch_and_resume(page, server):
     expect(page.get_by_test_id("active-source")).to_have_text("a.npz")
 
 
+def test_counts_preview_then_explicit_calibration(page, tmp_path):
+    import numpy as np
+    from playwright.sync_api import expect
+
+    path = tmp_path / "demo_still.txt"
+    data = np.random.default_rng(20).integers(65500, 65570, (2250, 3))
+    np.savetxt(path, data, fmt="%d")
+    idle(page)
+    with page.expect_file_chooser() as chooser:
+        btn(page, "上传 EEG").click()
+    chooser.value.set_files(path)
+    chart = page.get_by_test_id("count-chart")
+    expect(chart.locator("polyline")).to_have_count(3)
+    expect(chart).not_to_contain_text("µV")
+    submit = btn(page, "确认标定并另存 NPZ")
+    expect(submit).to_be_disabled()
+    btn(page, "下一段").click()
+    expect(page.locator("main.e-content")).to_contain_text("1001 – 2000")
+    for label, value in [("采样率（Hz）", "250"), ("零点（计数）", "65536"), ("换算系数（µV/计数）", "0.5")]:
+        page.get_by_label(label, exact=True).fill(value)
+    submit.click()
+    expect(page.get_by_test_id("active-source")).to_have_text("calibrated.npz")
+    expect(page.get_by_test_id("wave-chart")).to_be_visible(timeout=30000)
+    btn(page, "返回原始").click()
+    expect(chart).to_be_visible()
+
+
 def test_mat_upload_overview_and_qc(page, tmp_path):
     import numpy as np
     from playwright.sync_api import expect
@@ -757,3 +784,281 @@ def test_pan_clips_only_at_boundary_and_show_short_tail(page, server):
     expect(btn(page, "时间放大")).to_be_disabled()
     expect(page.get_by_label("波形平移", exact=True)).to_have_count(0)
     assert len(wave.locator("svg polyline").first.get_attribute("points").split()) == 2
+
+
+def test_wave_scales_keep_offsets_spikes_and_flat_channels_distinct(page, server):
+    import hashlib
+
+    import numpy as np
+    from playwright.sync_api import expect
+
+    # Entire cycles with a known median. A single extreme peak in the second
+    # half must not hide the oscillation on that channel or on its neighbours.
+    phase = np.arange(800) % 40
+    wave = np.sin(2 * np.pi * phase / 40)
+    window = np.stack([10000 + 8 * wave, 0.03 * wave, np.full_like(wave, 500000), 4 * wave])
+    window[3, 600] = 40000
+    path = server[1] / "data" / "offsets.npz"
+    np.savez(
+        path,
+        data=np.stack([window, window / 2]),
+        channel_names=["F3", "F4", "C3", "C4"],
+        sfreq=400,
+        data_unit="uV",
+    )
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    idle(page)
+    btn(page, "浏览目录").click()
+    page.get_by_role("dialog").get_by_text(path.name, exact=True).click()
+    expect(page.get_by_test_id("active-source")).to_have_text(path.name)
+    chart = page.get_by_test_id("wave-chart")
+    expect(chart).to_be_visible(timeout=30000)
+    idle(page)
+
+    def height(i):
+        points = chart.locator("svg polyline").nth(i).get_attribute("points").split()
+        # Ignore the inserted peak. Measure the visible oscillation in pixels.
+        ys = [float(p.split(",")[1]) for p in points[:400]]
+        return max(ys) - min(ys)
+
+    assert height(0) > 40 and height(1) > 40 and height(3) > 40
+    assert height(2) == 0
+    scale = page.get_by_label("波形比例", exact=True)
+    expect(scale).to_have_value("channel")
+    expect(chart).to_contain_text("全窗峰峰值 16 µV")
+    expect(chart).to_contain_text("中线 10000 µV")
+    expect(chart).to_contain_text("平坦通道 · C3")
+    expect(chart).to_contain_text("显示超限 · C4")
+    expect(chart.get_by_test_id("wave-range")).to_have_text("量程 ±9.6 µV")
+    snapshot(page, "wave-offsets")
+    btn(page, "C4").click()
+    svg = chart.locator("svg[role=img]")
+    x = float(chart.locator("svg polyline").last.get_attribute("points").split()[600].split(",")[0])
+    svg.hover(position={"x": x, "y": 130})
+    expect(chart).to_contain_text("1.5 s · 40000 µV")
+    btn(page, "时间放大").click()
+    expect(chart).to_contain_text("0 – 1 s")
+    expect(chart).not_to_contain_text("显示超限")
+    assert height(3) > 40
+    page.get_by_label("波形平移", exact=True).press("End")
+    expect(chart).to_contain_text("1 – 2 s")
+    expect(chart).to_contain_text("显示超限 · C4")
+    scale.select_option("raw")
+    assert height(0) < 0.1
+    expect(chart).to_contain_text("中线 0 µV")
+    scale.select_option("common")
+    assert height(1) < 1
+    expect(chart.get_by_test_id("wave-range")).to_have_text("量程 ±4.8 µV")
+    btn(page, "固定视图").click()
+    idle(page)
+    expect(page.locator(".e-error")).to_have_count(0)
+    btn(page, "下一窗").click()
+    expect(page.get_by_test_id("window-count")).to_have_text("2 / 2")
+    scale.select_option("channel")
+    btn(page, "固定视图").click()
+    idle(page)
+    btn(page, "结果").click()
+    saved = (
+        page.locator(".e-result")
+        .filter(has_text="offsets.npz")
+        .filter(has=page.get_by_test_id("saved-view"))
+    )
+    expect(saved).to_have_count(2)
+    for i in range(2):
+        saved.nth(i).get_by_role("checkbox").check()
+    btn(page, "并排查看").click()
+    expect(chart).to_have_count(2)
+    ranges = chart.get_by_test_id("wave-range")
+    expect(ranges).to_have_count(2)
+    assert ranges.nth(0).inner_text() == ranges.nth(1).inner_text()
+    snapshot(page, "wave-common")
+    page.get_by_label("统一刻度").uncheck()
+    assert ranges.nth(0).inner_text() != ranges.nth(1).inner_text()
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+def test_zero_wave_and_gain_use_finite_coordinates_at_phone_width(page, server):
+    import numpy as np
+    from playwright.sync_api import expect
+
+    path = server[1] / "data" / "zero-uv.npz"
+    np.savez(path, data=np.zeros((1, 1, 500)), channel_names=["Fz"], sfreq=250, data_unit="uV")
+    idle(page)
+    btn(page, "浏览目录").click()
+    page.get_by_role("dialog").get_by_text(path.name, exact=True).click()
+    expect(page.get_by_test_id("active-source")).to_have_text(path.name)
+    chart = page.get_by_test_id("wave-chart")
+    expect(chart).to_be_visible(timeout=30000)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(chart).to_contain_text("平坦通道 · Fz")
+    expect(chart).to_contain_text("中线 0 µV")
+    expect(chart).to_contain_text("全窗峰峰值 0 µV")
+    expect(chart.get_by_test_id("wave-range")).to_have_text("量程 ±0.5 µV")
+    page.get_by_label("增益", exact=True).select_option("4")
+    for mode in ("channel", "common", "raw"):
+        page.get_by_label("波形比例", exact=True).select_option(mode)
+        expect(chart.get_by_test_id("wave-range")).to_have_text("量程 ±0.125 µV")
+        expect(chart).not_to_contain_text("显示超限")
+        points = chart.locator("svg polyline").get_attribute("points").split()
+        y = {float(p.split(",")[1]) for p in points}
+        assert len(y) == 1 and np.isfinite(next(iter(y)))
+    assert chart.evaluate("node => node.scrollWidth <= node.clientWidth + 1")
+    snapshot(page, "wave-zero-mobile")
+
+
+def test_continuous_overview_separates_eeg_preview_from_full_inspection(page, server):
+    import hashlib
+
+    import numpy as np
+    from playwright.sync_api import expect
+    from scipy.io import savemat
+
+    folder = server[1] / "data"
+    header = folder / "overview.set"
+    binary = folder / "overview.fdt"
+    mat = folder / "struct.mat"
+    sine = np.sin(2 * np.pi * np.arange(3008) / 32)
+    records = np.stack([10000 + 8 * sine, 50000 + sine, -6 * sine])
+    records.T.astype("<f4").tofile(binary)
+    labels = np.array(
+        [("F3", "EEG"), ("VEOG", "EOG"), ("Cz", "EEG")],
+        dtype=[("labels", "O"), ("type", "O")],
+    )
+    eeg = {
+        "data": binary.name,
+        "srate": 128,
+        "pnts": 3008,
+        "nbchan": 3,
+        "trials": 1,
+        "chanlocs": labels,
+    }
+    savemat(header, {"EEG": eeg}, appendmat=False)
+    savemat(mat, {"EEG": {"data": records[:1, :1000], "srate": 250, "chanlocs": [{"labels": "Pz"}]}})
+    original = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in (header, binary, mat)}
+
+    def overview(p):
+        idle(page)
+        btn(page, "浏览目录").click()
+        page.get_by_role("dialog").get_by_text(p.name, exact=True).click()
+        expect(page.get_by_test_id("active-source")).to_have_text(p.name)
+        expect(page.get_by_test_id("wave-chart")).to_be_visible(timeout=30000)
+        idle(page)
+        btn(page, "记录信息").click()
+        table = page.get_by_test_id("record-overview")
+        expect(table).not_to_contain_text("请检查记录")
+        return table
+
+    table = overview(header)
+    expect(table).to_contain_text("EEG 预览通道")
+    expect(table).to_contain_text("2 × 3008")
+    expect(table).to_contain_text("128 Hz")
+    expect(table).to_contain_text("23.5 s")
+    expect(table).to_contain_text("F3 · Cz")
+    expect(table).not_to_contain_text("VEOG")
+    snapshot(page, "wave-set-overview")
+    btn(page, "检查记录").click()
+    expect(btn(page, "全部结果")).to_be_visible()
+    btn(page, "记录信息").click()
+    expect(table).to_contain_text("完整记录通道")
+    expect(table).to_contain_text("3 × 3008")
+    expect(table).to_contain_text("F3 · VEOG · Cz")
+    btn(page, "通道质控").click()
+    qc = page.get_by_test_id("qc-table")
+    expect(qc).to_be_visible(timeout=30000)
+    expect(qc).to_contain_text("中位数 (µV)")
+    expect(qc).to_contain_text("去中位峰值 (µV)")
+    row = qc.get_by_role("row").filter(has_text="F3")
+    expect(row.get_by_role("cell", name="10000", exact=True)).to_be_visible()
+    expect(row.get_by_role("cell", name="8", exact=True)).to_be_visible()
+    expect(qc).not_to_contain_text("VEOG")
+    expect(page.get_by_text("已排除辅助通道 · VEOG")).to_be_visible()
+    snapshot(page, "wave-set-qc")
+    table = overview(mat)
+    expect(table).to_contain_text("1 × 1000")
+    expect(table).to_contain_text("250 Hz")
+    expect(table).to_contain_text("4 s")
+    expect(table).to_contain_text("Pz")
+    expect(table).not_to_contain_text("F3")
+    assert {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in original} == original
+
+
+def test_upload_lemon_raw_archive_and_open_brainvision_preview(page, server, tmp_path):
+    import hashlib
+    import io
+    import tarfile
+
+    import numpy as np
+    from playwright.sync_api import expect
+
+    name = "sub-123456"
+    path = tmp_path / f"{name}.tar.gz"
+    header = (
+        "Brain Vision Data Exchange Header File Version 1.0\n"
+        "[Common Infos]\nCodepage=UTF-8\n"
+        f"DataFile={name}.eeg\nMarkerFile={name}.vmrk\n"
+        "DataFormat=BINARY\nDataOrientation=MULTIPLEXED\n"
+        "NumberOfChannels=2\nSamplingInterval=4000\n"
+        "[Binary Infos]\nBinaryFormat=INT_16\n[Channel Infos]\n"
+        "Ch1=Fz,,1,uV\nCh2=Pz,,1,uV\n"
+    )
+    markers = (
+        "Brain Vision Data Exchange Marker File, Version 1.0\n"
+        f"[Common Infos]\nCodepage=UTF-8\nDataFile={name}.eeg\n"
+        "[Marker Infos]\nMk1=Stimulus,S  1,101,1,0\n"
+    )
+    wave = np.rint(np.sin(np.arange(1250) * np.pi / 10) * 8)
+    data = np.column_stack([wave + 3000, -wave]).astype("<i2").tobytes()
+    members = {"vhdr": header.encode(), "vmrk": markers.encode(), "eeg": data}
+    with tarfile.open(path, "w:gz") as bundle:
+        for ext, content in members.items():
+            part = tarfile.TarInfo(f"{name}/RSEEG/{name}.{ext}")
+            part.size = len(content)
+            bundle.addfile(part, io.BytesIO(content))
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    idle(page)
+    with page.expect_file_chooser() as chooser:
+        btn(page, "上传 EEG").click()
+    chooser.value.set_files(path)
+    expect(page.get_by_test_id("active-source")).to_have_text(f"{name}.vhdr", timeout=30000)
+    chart = page.get_by_test_id("wave-chart")
+    expect(chart).to_be_visible(timeout=30000)
+    expect(chart).to_contain_text("全窗峰峰值 16 µV")
+    expect(chart).to_contain_text("中线 3000 µV")
+    btn(page, "记录信息").click()
+    overview = page.get_by_test_id("record-overview")
+    expect(overview).to_contain_text("Fz · Pz")
+    expect(overview).to_contain_text("250 Hz")
+    expect(overview).to_contain_text("5 s")
+    unpacked = server[1] / "analysis" / "uploads"
+    assert all(list(unpacked.rglob(f"{name}.{ext}")) for ext in members)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+def test_egi_missing_calibration_keeps_trigger_out_of_waveform(page, server):
+    import hashlib
+    import struct
+
+    import numpy as np
+    from playwright.sync_api import expect
+
+    path = server[1] / "data" / "uncalibrated.raw"
+    counts = np.arange(1024) % 32 - 16
+    frames = np.column_stack([counts, -counts, np.arange(1024) == 256]).astype(">f4")
+    header = struct.pack(">i6hi5hih", 4, 2026, 1, 1, 1, 0, 0, 0, 128, 2, 1, 0, 0, 1024, 1)
+    path.write_bytes(header + b"stim" + frames.tobytes())
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    idle(page)
+    btn(page, "浏览目录").click()
+    page.get_by_role("dialog").get_by_text(path.name, exact=True).click()
+    expect(page.get_by_test_id("active-source")).to_have_text(path.name)
+    chart = page.get_by_test_id("wave-chart")
+    expect(chart).to_be_visible(timeout=30000)
+    expect(chart.locator("svg polyline")).to_have_count(2)
+    expect(chart).to_contain_text("全窗峰峰值 31 µV")
+    expect(page.locator(".e-metadata")).to_contain_text("校准待核对")
+    btn(page, "记录信息").click()
+    overview = page.get_by_test_id("record-overview")
+    expect(overview).to_contain_text("E1 · E2")
+    expect(overview).to_contain_text("1 µV")
+    expect(overview).to_contain_text("默认不按事件自动分段")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before

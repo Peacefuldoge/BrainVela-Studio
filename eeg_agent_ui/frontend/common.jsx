@@ -54,6 +54,18 @@ const stampText = (x) =>
 const sizeText = (bytes) =>
   bytes == null ? "" : bytes >= 1048576 ? fmt(bytes / 1048576, 1) + " MB" : fmt(bytes / 1024, 1) + " KB";
 const labelBand = (b) => (bandsCN[b] || "") + " " + b;
+const isEgi = (source) => /\.raw$/i.test(source);
+const egiCalibration = "位深或量程缺失，每个输入计数暂按 1 µV 换算。请核对采集系统的校准信息。";
+function UnitWarning({ signal }) {
+  if (!signal?.unit_assumed) return null;
+  return (
+    <Note warn>
+      {isEgi(signal.source)
+        ? egiCalibration
+        : "文件没有单位标记，当前按 " + signal.source_unit + " 读取。请先核对单位再解释振幅。"}
+    </Note>
+  );
+}
 const opName = {
   prepare: "正在校验处理方案",
   confirm: "执行中",
@@ -72,6 +84,7 @@ const defaultView = () => ({
   channel: null,
   band: "alpha",
   gain: 1,
+  wave_scale: "channel",
   relative: false,
   zoom: 1,
   offset: 0,

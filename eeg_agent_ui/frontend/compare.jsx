@@ -5,9 +5,14 @@ function sharedDomain(pair) {
   if (a.tab !== b.tab) return null;
   if (a.tab === "fc") return { description: "Pearson r 固定 −1 至 1" };
   if (a.tab === "wave") {
+    const domains = pair.map((r) => waveDomain(r.signal));
+    const raw = domains.some((d) => !d.available) || [a, b].every((v) => v.wave_scale === "raw");
     return {
-      amplitude: Math.max(...pair.map((r) => traceScale(r.signal))),
-      description: "每行振幅一致，时间轴按各自的窗口与缩放显示",
+      wave_scale: raw ? "raw" : "common",
+      amplitude: Math.max(...domains.map((d) => (raw ? d.raw : d.common))),
+      description:
+        (raw ? "原始零点" : "各通道按全窗中位数居中") +
+        "，两图使用相同量程和 1× 增益。时间轴沿用各自窗口与缩放。",
     };
   }
   if (a.tab === "psd" && a.db === b.db) {
@@ -58,8 +63,9 @@ function SavedView({ row, c, shared }) {
     >
       <small>
         {signal.sfreq} Hz · {fmt(signal.window_seconds, 3)} s ·{" "}
-        {signal.unit_assumed ? "单位假定为 " : "来源单位 "}
-        {signal.source_unit}
+        {isEgi(signal.source) && signal.unit_assumed
+          ? "校准待核对"
+          : (signal.unit_assumed ? "单位假定为 " : "读入单位 ") + signal.source_unit}
       </small>
       {Chart ? (
         <Chart c={local} shared={shared} />

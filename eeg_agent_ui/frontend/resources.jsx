@@ -1,3 +1,6 @@
+const lemonImportHint =
+  "压缩包仅支持 MPI LEMON 的 EEG_Raw_BIDS_ID 原始包 sub-*.tar.gz。预处理包和电极定位包无法导入。解包后的 VHDR、EEG、VMRK 保存在输出目录的 uploads 中，需要额外磁盘空间。";
+const egiImportHint = "EGI .raw 仅支持未分段的连续记录。校准信息缺失时请核对幅值，ERP 默认不按事件自动分段。";
 function Resources({ c }) {
   const { state: s, act, change, choose, setModal, rail, fileQuery, setFileQuery, openResult } = c;
   const listed = s.files.filter((f) => f.path.toLowerCase().includes(fileQuery.toLowerCase()));
@@ -71,7 +74,12 @@ function Resources({ c }) {
       {rail === "files" && (
         <>
           <div className="e-side-actions">
-            <Button icon={Upload} kind="primary" onClick={c.useUpload}>
+            <Button
+              icon={Upload}
+              kind="primary"
+              onClick={c.useUpload}
+              title={s.extensions.includes(".gz") ? lemonImportHint : undefined}
+            >
               上传 EEG
             </Button>
             <Button icon={Folder} onClick={() => setModal("browse")}>
@@ -181,12 +189,20 @@ function Resources({ c }) {
   );
 }
 function RecordHead({ c }) {
-  const r = c.record;
+  const r = recordOverview(c);
   return (
     <div className="e-record">
       <div className="e-record-name">
         <div className="e-row">
-          <span className="e-badge">{r.error ? "待检查" : r.kind === "windowed" ? "已分窗" : "连续信号"}</span>
+          <span className="e-badge">
+            {r.error
+              ? "待检查"
+              : r.kind === "counts"
+                ? "待标定"
+                : r.kind === "windowed"
+                  ? "已分窗"
+                  : "连续信号"}
+          </span>
           <h2 data-testid="active-source" title={r.path}>
             {r.name}
           </h2>
@@ -194,11 +210,20 @@ function RecordHead({ c }) {
         <div className="e-metadata">
           {[
             r.sfreq && fmt(r.sfreq) + " Hz",
-            r.n_channels && r.n_channels + " 通道",
+            r.n_channels &&
+              r.n_channels +
+                (r.previewOnly
+                  ? " EEG 通道（预览）"
+                  : r.annotation_count != null
+                    ? " 通道（完整记录）"
+                    : " 通道"),
             r.n_windows && r.n_windows + " 窗",
             r.window_seconds && fmt(r.window_seconds, 6) + " s / 窗",
             r.duration_seconds && r.kind === "continuous" && fmt(r.duration_seconds) + " 秒",
-            r.source_unit && r.source_unit + (r.unit_assumed ? "（假定）" : ""),
+            isEgi(r.path) && r.unit_assumed
+              ? "校准待核对"
+              : r.source_unit &&
+                (c.record.source_unit ? "" : "读入 ") + r.source_unit + (r.unit_assumed ? "（假定）" : ""),
             sizeText(r.stamp?.[0]),
           ]
             .filter(Boolean)
@@ -218,7 +243,7 @@ function RecordHead({ c }) {
             处理前后质控
           </Button>
         )}
-        {!r.error && (
+        {!r.error && r.kind !== "counts" && (
           <Button
             icon={Info}
             kind="ghost"
@@ -251,9 +276,14 @@ function Welcome({ c }) {
         </Button>
       </div>
       <small>
-        支持 {c.state.extensions.join(" · ")}　单文件上限 {props.upload_limit} MB
+        支持 {c.state.extensions.filter((ext) => ext !== ".gz").join(" · ")}　单文件上限 {props.upload_limit} MB
       </small>
       <small>BrainVision 与 EEGLAB 外部数据请同时选择配套文件，合计不超过 512 MB。</small>
+      {c.state.extensions.includes(".gz") && <small>{lemonImportHint}</small>}
+      {c.state.extensions.includes(".txt") && (
+        <small>TXT 仅支持三列十进制计数的 *_still.txt（最大 32 MiB），可先预览再标定。</small>
+      )}
+      {c.state.extensions.includes(".raw") && <small>{egiImportHint}</small>}
       <div className="e-demo-list">
         {[
           ["TDBRAIN", "查看分窗波形", "6 通道 · 5 窗 · 250 Hz"],
@@ -353,6 +383,8 @@ function Browse({ c }) {
       <small className="e-path">
         {c.state.data_root} / {dir.path}
       </small>
+      {dir.items.some((x) => /\.tar\.gz$/i.test(x.name)) && <small>{lemonImportHint}</small>}
+      {dir.items.some((x) => /\.raw$/i.test(x.name)) && <small>{egiImportHint}</small>}
       <div className="e-row">
         <Button icon={ArrowLeft} disabled={!dir.parent} onClick={() => read(dir.parent)}>
           上一级

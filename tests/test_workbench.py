@@ -86,6 +86,75 @@ def test_confirmation_matches_validated_params_once_and_links_to_qc(desk):
         action(desk, "confirm", ticket=check["ticket"])
 
 
+def test_processed_view_can_be_pinned_and_exported_outside_data_root(desk):
+    action(desk, "open", path="raw.npz")
+    review = action(desk, "prepare", tool="preprocess_eeg", params={"use_ica": False})["review"]
+    result = action(desk, "confirm", ticket=review["ticket"])
+    assert not Path(result["state"]["source"]).is_relative_to(desk.session.data_root)
+    view = {
+        "tab": "wave",
+        "channel": "F3",
+        "channels": ["F3", "F4"],
+        "window": 0,
+        "wave_scale": "channel",
+    }
+    identity = action(desk, "pin_view", view=view)["state"]["results"][0]["id"]
+    action(desk, "open", path="ready.npz")
+    assert action(desk, "result", id=identity)["view"]["wave_scale"] == "channel"
+    with ZipFile(desk.bundle([identity])) as archive:
+        assert any(item.endswith(".png") for item in archive.namelist())
+
+
+def test_counts_require_explicit_calibration_and_preserve_original(desk):
+    source = desk.session.data_root / "test_still.txt"
+    values = np.arange(3003).reshape(-1, 3) + 70000
+    np.savetxt(source, values, fmt="%d")
+    before = source.read_bytes()
+    s = action(desk, "open", path=source.name)["state"]
+    assert s["record"]["kind"] == "counts"
+    assert not {"preprocess_eeg", "inspect_eeg", "assess_eeg_quality"}.intersection(s["enabled"])
+    assert s["record"]["initial_counts"]["traces"] == values.T.tolist()
+    for page in (-1, 1, True):
+        with pytest.raises(ValueError):
+            action(desk, "count_segment", page=page)
+    with pytest.raises(ValueError):
+        action(desk, "run", tool="assess_eeg_quality")
+    for params in ({}, {"sfreq": 250, "zero": 0, "uv_per_count": -1}):
+        with pytest.raises(ValueError):
+            action(desk, "calibrate", params=params)
+    assert not list(desk.session.output_root.rglob("calibrated.npz"))
+    params = {"sfreq": 250, "zero": 70000, "uv_per_count": 0.125}
+    state = action(desk, "calibrate", params=params)["state"]
+    assert state["record"]["parent"] == str(source)
+    assert state["record"]["kind"] == "continuous"
+    assert "assess_eeg_quality" in state["enabled"] and "preprocess_eeg" in state["enabled"]
+    with np.load(state["source"], allow_pickle=False) as calibrated:
+        np.testing.assert_array_equal(calibrated["data"], (values.T - 70000) * 0.125)
+        assert calibrated["sfreq"] == 250 and calibrated["data_unit"] == "uV"
+        meta = json.loads(str(calibrated["metadata_json"]))
+        assert meta["input_sha256"] == hashlib.sha256(before).hexdigest()
+    assert source.read_bytes() == before
+    assert action(desk, "signal")["signal"]["sfreq"] == 250
+
+
+def test_counts_integrity_and_format_guards(desk):
+    import os
+
+    source = desk.session.data_root / "test_still.txt"
+    source.write_bytes(b"1 2 3\n" * 1000 + b"4 5 6\n7 8 9\n")
+    action(desk, "open", path=source.name)
+    segment = action(desk, "count_segment", page=1)["segment"]
+    assert segment["traces"] == [[4, 7], [5, 8], [6, 9]]
+    stat = source.stat()
+    source.write_bytes(source.read_bytes().replace(b"1", b"0"))
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    with pytest.raises(ValueError, match="计数文件已更改"):
+        action(desk, "count_segment", page=0)
+    for invalid in (b"1 2", b"1.5 2 3", b"1 2 16777216", b"1 -2 3", b"1 2 3 #"):
+        source.write_bytes(invalid + b"\n" + invalid)
+        assert action(desk, "open", path=source.name)["state"]["record"]["error"]
+
+
 def test_cancel_switch_or_replaced_input_invalidates_confirmation(desk):
     state = action(desk, "open", path="raw.npz")["state"]
 
@@ -164,13 +233,76 @@ def test_real_numeric_preview_and_reopening_a_pinned_window(desk):
     assert row["state"]["source"] == state["source"]
 
 
-def test_eeglab_mat_keeps_manual_inspection(desk):
+def test_trace_layout_preserves_raw_legacy_and_centers_each_channel(desk):
+    from eeg_agent_ui.views import View, waveform_layout
+
+    signal = {
+        "selected_channels": ["F3", "F4", "Cz"],
+        "max_abs_uv": [50005, 1200, 0],
+        "median_uv": [50000, -1000, 0],
+        "ptp_uv": [10, 200, 0],
+        "p99_abs_dev_uv": [5, 50, 0],
+    }
+    view = {
+        "tab": "wave",
+        "channel": "F3",
+        "channels": signal["selected_channels"],
+        "window": 0,
+    }
+    center, spans = waveform_layout(signal, View(**view))
+    np.testing.assert_array_equal(center, [0, 0, 0])
+    np.testing.assert_array_equal(spans, [115015] * 3)
+    center, spans = waveform_layout(signal, View(**view, wave_scale="channel", gain=2))
+    np.testing.assert_array_equal(center, signal["median_uv"])
+    np.testing.assert_allclose(spans, [6, 60, 33])
+    _, spans = waveform_layout(signal, View(**view, wave_scale="common"))
+    np.testing.assert_allclose(spans, [66] * 3)
+    action(desk, "open", path="raw.npz")
+    pinned = {**view, "channels": ["F3", "F4"], "wave_scale": "channel"}
+    state = action(desk, "pin_view", view=pinned)["state"]
+    identity = state["results"][0]["id"]
+    assert action(desk, "result", id=identity)["view"]["wave_scale"] == "channel"
+    with ZipFile(desk.bundle([identity])) as archive:
+        assert any(item.endswith(".png") for item in archive.namelist())
+
+
+def test_pinned_set_requires_original_external_samples(desk):
+    import os
+
+    from scipy.io import savemat
+
+    folder = desk.session.data_root
+    fdt = folder / "linked.fdt"
+    values = np.arange(2000, dtype="<f4")
+    values.tofile(fdt)
+    fields = {
+        "data": fdt.name,
+        "srate": 250,
+        "nbchan": 2,
+        "pnts": 1000,
+        "trials": 1,
+        "chanlocs": [{"labels": "F3"}, {"labels": "F4"}],
+    }
+    savemat(folder / "demo.set", {"EEG": fields}, appendmat=False)
+    action(desk, "open", path="demo.set")
+    view = {"tab": "wave", "channel": "F3", "channels": ["F3"], "window": 0}
+    identity = action(desk, "pin_view", view=view)["state"]["results"][0]["id"]
+    assert action(desk, "result", id=identity)["view"]["channel"] == "F3"
+    stamp = fdt.stat()
+    (values + 99).tofile(fdt)
+    os.utime(fdt, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises(ValueError, match="更改"):
+        action(desk, "result", id=identity)
+
+
+def test_eeglab_mat_can_preview_and_inspect(desk):
     from scipy.io import savemat
 
     path = desk.session.data_root / "struct.mat"
     savemat(path, {"EEG": {"data": np.ones((2, 500)), "srate": 128}})
     record = action(desk, "open", path=path.name)["state"]["record"]
-    assert not record["can_preview"] and "error" not in record
+    assert record["can_preview"] and "error" not in record
+    assert action(desk, "signal")["signal"]["sfreq"] == 128
     record = action(desk, "run", tool="inspect_eeg")["state"]["record"]
     assert record["shape"] == [2, 500] and record["sfreq"] == 128
 

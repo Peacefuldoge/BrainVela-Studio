@@ -828,6 +828,22 @@
 .eeg-app .e-chart-controls {
   font-size: 13px;
 }
+.eeg-app svg text.e-wave-tick {
+  font-size: 10px;
+}
+.eeg-app .e-wave-zoom {
+  flex-wrap: nowrap;
+}
+.eeg-app .e-wave-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+.eeg-app .e-wave-limit {
+  color: var(--amber);
+  font-weight: 600;
+}
 .eeg-app .e-chart-controls label,
 .eeg-app .e-heat .e-field {
   flex-direction: row;

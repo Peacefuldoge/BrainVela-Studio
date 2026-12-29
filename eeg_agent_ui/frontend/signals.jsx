@@ -103,8 +103,21 @@ function focusChannel(c, name, tab = "wave") {
     c.readSignal({ channels: channels.slice(start, start + 8), channel: name, tab, edge: null });
   else c.setView((v) => ({ ...v, channel: name, tab }));
 }
-function traceScale(d) {
-  return Math.max(1, Math.ceil((Math.max(...d.max_abs_uv) * 2.3) / 5) * 5);
+const waveScales = { channel: "逐通道", common: "统一量程", raw: "原始零点" };
+function waveDomain(d) {
+  // Full-window statistics keep scale and baseline fixed during horizontal zoom and pan.
+  const raw = Math.max(1, Math.ceil((Math.max(...d.max_abs_uv) * 2.3) / 5) * 5);
+  const available = !!(d.median_uv && d.p99_abs_dev_uv);
+  const spans = d.ptp_uv.map((peak, i) => 2.4 * (d.p99_abs_dev_uv?.[i] || peak));
+  const varying = spans.filter((span) => span > 0).sort((a, b) => a - b);
+  const n = varying.length;
+  const common = n ? (varying[(n - 1) >> 1] + varying[n >> 1]) / 2 : 1;
+  return { raw, common, spans, available };
+}
+function waveTick(span) {
+  const half = span / 2;
+  const label = String(+half.toPrecision(3));
+  return "±" + (label.length <= 6 ? label : half.toExponential(1).replace("+", ""));
 }
 function nearestTime(times, t) {
   // The shared time base can contain additional points at short peaks.
@@ -167,8 +180,41 @@ function TraceChart({ c, shared = null }) {
   const length = d.window_seconds / v.zoom,
     start = Math.max(0, Math.min(v.offset, 1)) * (d.window_seconds - length);
   const x = (t) => L + ((R - L) * (t - start)) / length;
-  const scale = shared?.amplitude || traceScale(d) / v.gain;
-  const y = (i, u) => T + row * (i + 0.5 - u / scale);
+  const domain = useMemo(() => waveDomain(d), [d]);
+  const mode = domain.available ? shared?.wave_scale || v.wave_scale || "raw" : "raw";
+  const middle = (i) => T + row * (i + 0.5);
+  const rows = useMemo(
+    () =>
+      d.traces.map((trace, i) => {
+        const center = mode === "raw" ? 0 : d.median_uv[i];
+        const span = mode === "channel" ? domain.spans[i] || domain.common : domain[mode];
+        const scale = shared?.amplitude || span / v.gain;
+        const limit = (u) => Math.max(-0.5, Math.min(0.5, (u - center) / scale));
+        const y = (u) => middle(i) - row * limit(u);
+        const points = [],
+          marks = [];
+        let previous = 0;
+        for (let j = 0; j < trace.length; j++) {
+          const xx = x(d.time_sec[j]);
+          // Preserve both bracketing points at fractional zoom boundaries. Keep off-scale
+          // samples at the row edge, never in an adjacent channel. The cursor reads trace[j].
+          points.push(xx.toFixed(2) + "," + y(trace[j]).toFixed(2));
+          if (xx < L - 0.001 || xx > R + 0.001) continue;
+          const delta = trace[j] - center;
+          const side = Math.abs(delta) > scale / 2 ? Math.sign(delta) : 0;
+          if (side && previous !== side) {
+            const tip = middle(i) - side * (row / 2 - 1);
+            marks.push("M" + xx.toFixed(2) + "," + tip + "l4," + 6 * side + "h-8Z");
+          }
+          previous = side;
+        }
+        return { center, scale, y, points: points.join(" "), marks: marks.join("") };
+      }),
+    [d, domain, mode, shared, v.gain, start, length, row, W],
+  );
+  const clipped = d.selected_channels.filter((name, i) => rows[i].marks);
+  const flat = d.selected_channels.filter((name, i) => d.ptp_uv[i] === 0);
+  const current = rows[active];
   const ticks = W < 420 ? 4 : W < 740 ? 6 : 10;
   const t0 = d.window_start_sec ?? 0;
   const index = cursor == null ? null : nearestTime(d.time_sec, start + cursor * length);
@@ -186,7 +232,7 @@ function TraceChart({ c, shared = null }) {
           {fmt(t0 + start + length, 3)} s
         </span>
         <span>
-          每行 {fmt(scale)} µV　{d.trace_decimated ? "抽取" : "原始分辨率"} · {d.traces[0].length} 点 / 通道
+          {waveScales[mode]} · µV　{d.trace_decimated ? "抽取" : "原始分辨率"} · {d.traces[0].length} 点 / 通道
         </span>
       </div>
       <svg
@@ -221,27 +267,28 @@ function TraceChart({ c, shared = null }) {
             </g>
           );
         })}
-        {d.traces.map((a, i) => {
-          const points = [];
-          for (let j = 0; j < a.length; j++) {
-            const xx = x(d.time_sec[j]);
-            // Keep both bracketing samples. The clip path trims the exact line at the boundary.
-            points.push(xx.toFixed(2) + "," + y(i, a[j]).toFixed(2));
-          }
+        {rows.map(({ center, scale, points, marks }, i) => {
           return (
             <g key={i}>
-              <line x1={L} x2={R} y1={y(i, 0)} y2={y(i, 0)} stroke="var(--grid)" />
-              <text className={i === active ? "active" : ""} x={4} y={y(i, 0) + 4}>
+              <title>
+                {d.selected_channels[i]} · 中线 {fmt(center, 4)} µV · 量程 ±{fmt(scale / 2, 4)} µV
+              </title>
+              <line x1={L} x2={R} y1={middle(i)} y2={middle(i)} stroke="var(--grid)" />
+              <text className={i === active ? "active" : ""} x={4} y={middle(i) - 2}>
                 {d.selected_channels[i].slice(0, 6)}
+              </text>
+              <text className="e-wave-tick" x={4} y={middle(i) + 12}>
+                {d.ptp_uv[i] === 0 ? "平坦" : waveTick(scale)}
               </text>
               <polyline
                 clipPath={"url(#" + id + i + ")"}
-                points={points.join(" ")}
+                points={points}
                 fill="none"
                 strokeLinejoin="round"
                 stroke={i === active ? "var(--sea)" : "var(--blue)"}
                 strokeWidth={i === active ? 1.65 : 1.2}
               />
+              {marks && <path d={marks} fill="var(--amber)" />}
             </g>
           );
         })}
@@ -257,7 +304,7 @@ function TraceChart({ c, shared = null }) {
             />
             <circle
               cx={x(d.time_sec[index])}
-              cy={y(active, d.traces[active][index])}
+              cy={current.y(d.traces[active][index])}
               r="3.5"
               fill="var(--sea)"
             />
@@ -269,40 +316,67 @@ function TraceChart({ c, shared = null }) {
           <b>{v.channel}</b>
           <span>
             {!showCursor
-              ? "全窗峰峰值 " + fmt(d.ptp_uv[active]) + " µV"
-              : fmt(d.time_sec[index] + t0, 3) + " s · " + fmt(d.traces[active][index]) + " µV"}
+              ? "全窗峰峰值 " + fmt(d.ptp_uv[active], 4) + " µV"
+              : fmt(d.time_sec[index] + t0, 3) + " s · " + fmt(d.traces[active][index], 4) + " µV"}
           </span>
+          <span>中线 {fmt(current.center, 4)} µV</span>
+          <span data-testid="wave-range">量程 ±{fmt(current.scale / 2, 4)} µV</span>
         </div>
         {!c.readOnly && (
           <div className="e-row">
+            <SelectField
+              label="波形比例"
+              options={Object.entries(waveScales)}
+              value={mode}
+              disabled={!domain.available}
+              onChange={(wave_scale) => c.setView({ ...v, wave_scale })}
+            />
             <SelectField
               label="增益"
               options={[0.25, 0.5, 1, 1.5, 2, 4].map((g) => [g, g + "×"])}
               value={v.gain}
               onChange={(g) => c.setView({ ...v, gain: +g })}
             />
-            <Button
-              icon={ZoomOut}
-              kind="small"
-              aria-label="时间缩小"
-              disabled={v.zoom <= 1 || !!c.busy}
-              onClick={() => c.readSignal({ zoom: v.zoom / 2 })}
-            />
-            <span aria-label="时间缩放倍数" data-testid="time-zoom">
-              {v.zoom}×
-            </span>
-            <Button
-              icon={ZoomIn}
-              kind="small"
-              aria-label="时间放大"
-              disabled={v.zoom >= 8 || !!c.busy || d.samples_per_window < 4 * v.zoom}
-              onClick={() => c.readSignal({ zoom: v.zoom * 2 })}
-            />
+            <div className="e-row e-wave-zoom">
+              <Button
+                icon={ZoomOut}
+                kind="small"
+                aria-label="时间缩小"
+                disabled={v.zoom <= 1 || !!c.busy}
+                onClick={() => c.readSignal({ zoom: v.zoom / 2 })}
+              />
+              <span aria-label="时间缩放倍数" data-testid="time-zoom">
+                {v.zoom}×
+              </span>
+              <Button
+                icon={ZoomIn}
+                kind="small"
+                aria-label="时间放大"
+                disabled={v.zoom >= 8 || !!c.busy || d.samples_per_window < 4 * v.zoom}
+                onClick={() => c.readSignal({ zoom: v.zoom * 2 })}
+              />
+            </div>
           </div>
         )}
       </div>
       {!c.readOnly && v.zoom > 1 && <TimePan c={c} />}
-      {!shared && v.gain > 1 && <small>增益仅改变显示，超出行高的部分会裁切。</small>}
+      <div className="e-wave-notes">
+        <small>
+          {mode === "raw"
+            ? "原始零点保留通道偏移。"
+            : mode === "channel"
+              ? "按各通道中位数居中。行间量程不同，比较振幅请选统一量程。"
+              : "按各通道中位数居中，各行量程相同。"}
+          游标显示原始幅值。
+        </small>
+        {flat.length > 0 && <small>平坦通道 · {flat.join("、")}</small>}
+        {clipped.length > 0 && (
+          <small className="e-wave-limit">
+            ▲ 显示超限 · {clipped.join("、")}。超出量程的部分在行边缘截断，
+            {c.readOnly ? "可打开视图调整比例。" : "可降低增益。"}
+          </small>
+        )}
+      </div>
     </div>
   );
 }

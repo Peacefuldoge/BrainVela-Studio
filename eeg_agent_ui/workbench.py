@@ -8,7 +8,7 @@ from threading import Lock
 
 from eeg_agent import STRATEGIES, SUPPORTED_RAW
 
-from eeg_agent_ui import catalog, operations, outputs, records, views
+from eeg_agent_ui import catalog, counts, operations, outputs, records, views
 from eeg_agent_ui.workspace import Workspace, json_value
 
 
@@ -66,7 +66,7 @@ class Workbench:
         self.refresh()
 
     def select(self, source):
-        resolved = self.session.tools._resolve(source, suffix=SUPPORTED_RAW)
+        resolved = self.session.tools._resolve(source, suffix=records.extensions(source))
         self.session.set_file(resolved)
         self.refresh()
 
@@ -129,7 +129,7 @@ class Workbench:
                 "defaults": catalog.defaults(s),
                 "plots": catalog.PLOT_GROUPS,
                 "samples": records.SAMPLES,
-                "extensions": sorted(SUPPORTED_RAW),
+                "extensions": sorted(SUPPORTED_RAW | {".gz", ".txt"}),
                 "data_root": str(s.data_root),
             }
         )
@@ -155,7 +155,7 @@ class Workbench:
             raise ValueError("请先选择有效的 EEG 记录")
         if (
             not self.still_current()
-            or records.stamp(self.session.current_file) != self.record["stamp"]
+            or records.stamp(self.session.current_file, self.session) != self.record["stamp"]
             or self.db.file(self.project, self.session.current_file)["settings"]
             != self.record["settings"]
         ):
@@ -190,15 +190,17 @@ class Workbench:
         )
 
     def _pin_view(self, view):
-        from eeg_agent.reproducibility import sha256_file
-
         self._require_current()
         parsed = views.View.model_validate(view)
+        proof = records.view_fingerprint(self.session, self.session.current_file)
         signal = self._signal(view)
         params = parsed.checked(signal)
         title = f"{views.LABELS[parsed.tab]} · 窗 {signal['window'] + 1} · {parsed.channel}"
-        digest = sha256_file(Path(self.session.current_file))
         self._require_current()
+        if len(proof) > 1 and proof != records.view_fingerprint(
+            self.session, self.session.current_file
+        ):
+            raise ValueError("配套文件已更改，请刷新后重试")
         self.db.save_result(
             self.project,
             title,
@@ -206,7 +208,8 @@ class Workbench:
             {
                 "stamp": self.record["stamp"],
                 "settings": self.record["settings"],
-                "sha256": digest,
+                "sha256": proof[0]["sha256"],
+                "companions": proof[1:],
                 "warnings": signal["warnings"],
                 "sfreq": signal["sfreq"],
                 "source_unit": signal["source_unit"],
@@ -220,15 +223,16 @@ class Workbench:
 
     def _saved_signal(self, row):
         from eeg_agent.preview import signal_preview
-        from eeg_agent.reproducibility import sha256_file
 
         info = self.db.file(row["project"], row["source"])
-        path = self.session.tools._resolve(info["path"], suffix=SUPPORTED_RAW)
+        path = records.verified_path(self.session, info)
         saved = row["result"]
+        proof = records.view_fingerprint(self.session, path)
         if (
-            saved["stamp"] != records.stamp(path)
+            saved["stamp"] != records.stamp(path, self.session)
             or saved["settings"] != info["settings"]
-            or (saved.get("sha256") and saved["sha256"] != sha256_file(path))
+            or (saved.get("sha256") and saved["sha256"] != proof[0]["sha256"])
+            or saved.get("companions", []) != proof[1:]
         ):
             raise ValueError("来源文件或输入参数已更改，无法复现固定视图")
         p = views.View.model_validate(row["parameters"])
@@ -242,6 +246,8 @@ class Workbench:
             max_windows=p.max_windows,
             **info["settings"],
         )
+        if len(proof) > 1 and proof != records.view_fingerprint(self.session, path):
+            raise ValueError("配套文件已更改，无法复现固定视图")
         row["parameters"] = p.checked(signal)
         return signal
 
@@ -432,6 +438,26 @@ class Workbench:
             self.upload(uploads)
         elif op == "demo":
             self.select(records.example(s.output_root, p["name"]))
+        elif op in ("count_segment", "calibrate"):
+            self._require_current()
+            if self.record["kind"] != "counts":
+                raise ValueError("请先打开三列计数文件")
+            path = records.verified_path(s, self.record)
+            digest, values = counts.read(path, self.record["digest"])
+            if op == "count_segment":
+                return {"segment": counts.segment(values, p["page"])}
+            from eeg_agent.reproducibility import sha256_file
+
+            calibration = counts.Calibration.model_validate(params)
+            target = calibration.save(
+                records.output_dir(s.output_root, "uploads", uuid.uuid4().hex),
+                digest,
+                values,
+            )
+            self.db.remember_file(
+                self.project, target, parent=path, output_sha256=sha256_file(target)
+            )
+            self.select(target)
         elif op == "configure":
             if self.record and (
                 self.record.get("kind") == "windowed" or self.record.get("output_sha256")

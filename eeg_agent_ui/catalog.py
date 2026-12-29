@@ -65,7 +65,7 @@ def available(session, record):
     tools = {"batch_preprocess"}
     if session.rag_enabled:
         tools.add("lookup_eeg_evidence")
-    if record and not record.get("error"):
+    if record and not record.get("error") and record.get("kind") != "counts":
         tools.update({"inspect_eeg", "validate_eeg", "assess_eeg_quality"})
         if record["kind"] == "continuous":
             tools.update(CONTINUOUS)

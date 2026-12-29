@@ -553,6 +553,8 @@ export default function EEGWorkspace() {
               <Welcome c={ctx} />
             ) : record.error ? (
               <InputProblem c={ctx} />
+            ) : record.kind === "counts" ? (
+              <CountPreview key={state.ctx} c={ctx} />
             ) : page === "pre" ? (
               <Preprocess c={ctx} />
             ) : page === "features" ? (

@@ -124,9 +124,7 @@ function SignalDesk({ c }) {
         </Empty>
       )}
       {linked && d?.warnings?.length > 0 && <Note>{d.warnings.join(" ")}</Note>}
-      {linked && d?.unit_assumed && (
-        <Note warn>文件没有单位标记，当前按 {d.source_unit} 读取。请先核对单位再解释振幅。</Note>
-      )}
+      {linked && <UnitWarning signal={d} />}
       {linked && (
         <div className="e-row spread">
           <small>预览直接取自当前记录。处理和报告均需手动执行。</small>
@@ -161,11 +159,45 @@ function contextQuestion(c) {
     );
   return "请解释以下当前窗口的实测结果和分析限制，区分观察与推断，避免诊断。\n" + JSON.stringify(info);
 }
+function recordOverview(c) {
+  const r = c.record,
+    d = c.signal;
+  // A preview may cover only the EEG channels. Never use its subset as inspection data
+  // or let a previous selection contribute channel labels to a newly opened recording.
+  if (
+    r.error ||
+    r.kind !== "continuous" ||
+    d?.kind !== r.kind ||
+    d.source !== r.path ||
+    d.source !== c.state.source
+  )
+    return r;
+  const previewOnly = !r.channels?.length;
+  return {
+    ...r,
+    previewOnly,
+    previewChannels: d.channels,
+    sfreq: r.sfreq ?? d.sfreq,
+    channels: previewOnly ? d.channels : r.channels,
+    n_channels: r.n_channels ?? d.channels.length,
+    channels_assumed: r.channels_assumed ?? d.channels_assumed,
+    duration_seconds: d.recording_seconds ?? r.duration_seconds,
+    shape:
+      r.shape ??
+      (previewOnly && d.recording_seconds != null
+        ? [d.channels.length, Math.round(d.recording_seconds * d.sfreq)]
+        : null),
+    source_unit: r.source_unit ?? d.source_unit,
+    unit_assumed: r.unit_assumed ?? d.unit_assumed,
+  };
+}
 function Information({ c }) {
-  const r = c.record;
+  const r = recordOverview(c);
+  const inspected = r.annotation_count != null;
   return (
     <Panel
       title="记录概览"
+      sub={r.previewOnly ? "当前仅列出 EEG 通道。检查记录后可查看完整通道列表。" : null}
       tools={
         <div className="e-row">
           <Button icon={ScanLine} onClick={() => c.run("inspect_eeg")}>
@@ -183,17 +215,36 @@ function Information({ c }) {
       }
     >
       <Table
+        id="record-overview"
         head={["项目", "值"]}
         rows={[
           ["路径", r.path],
-          ["数据形状", r.shape?.join(" × ") || "请检查记录"],
+          [r.previewOnly ? "EEG 形状（通道 × 采样点）" : "数据形状", r.shape?.join(" × ") || "请检查记录"],
           ["采样率", r.sfreq ? fmt(r.sfreq) + " Hz" : "请检查记录"],
-          ...(r.source_unit ? [["输入单位", r.source_unit + (r.unit_assumed ? "（假定，请核对）" : "")]] : []),
+          ...(isEgi(r.path)
+            ? [
+                ["EGI 校准", r.unit_assumed ? egiCalibration : r.bits + " 位 · 量程 " + r.value_range + " V"],
+                ["事件通道", r.n_events + " 个，默认不按事件自动分段。"],
+              ]
+            : r.source_unit
+              ? [
+                  [
+                    c.record.source_unit ? "输入单位" : "预览读入单位",
+                    r.source_unit + (r.unit_assumed ? "（假定，请核对）" : ""),
+                  ],
+                ]
+              : []),
           ...(r.channels_assumed ? [["通道来源", "自动编号，未确认电极位置"]] : []),
-          ["通道", r.channels?.join(" · ") || "请检查记录"],
+          [
+            r.previewOnly ? "EEG 预览通道" : inspected ? "完整记录通道" : "通道",
+            r.channels?.join(" · ") || "请检查记录",
+          ],
+          ...(inspected && r.previewChannels?.length !== r.n_channels && r.previewChannels
+            ? [["EEG 预览通道", r.previewChannels.join(" · ")]]
+            : []),
           [
             r.kind === "windowed" ? "窗口累计时长（含重叠）" : "记录时长",
-            fmt(r.duration_seconds ?? r.window_seconds * r.n_windows) + " s",
+            fmt(r.duration_seconds ?? r.window_seconds * r.n_windows, 3) + " s",
           ],
           ["配对质控", r.paired && r.metadata ? "有伴随文件，打开时校验" : "缺少配套报告或尚未处理"],
         ]}
@@ -204,6 +255,8 @@ function Information({ c }) {
   );
 }
 function QcTable({ data: d, locate }) {
+  const hasOffsets = d.channels.some((q) => "median_uv" in q || "centered_max_uv" in q);
+  const flags = { high_amplitude: "高幅", flat_or_low_variance: "平坦或低变异", line_noise: "工频干扰" };
   return (
     <div className="e-stack">
       <div className="e-row">
@@ -213,9 +266,23 @@ function QcTable({ data: d, locate }) {
         </span>
       </div>
       {!!d.flagged_channels.length && <Note warn>需复核的通道 · {d.flagged_channels.join("、")}</Note>}
+      {!!d.excluded_auxiliary?.length && <small>已排除辅助通道 · {d.excluded_auxiliary.join("、")}</small>}
+      {hasOffsets && (
+        <small>
+          高幅窗按原始幅值判定，直流偏移也可能触发。去中位峰值是筛查数据中各采样点与本通道中位数之差的最大绝对值。
+        </small>
+      )}
       <Table
         id="qc-table"
-        head={["通道", "平坦窗", "高幅窗", "50 Hz 比值", "60 Hz 比值", "标记"]}
+        head={[
+          "通道",
+          "平坦窗",
+          "高幅窗",
+          ...(hasOffsets ? ["中位数 (µV)", "去中位峰值 (µV)"] : []),
+          "50 Hz 比值",
+          "60 Hz 比值",
+          "标记",
+        ]}
         rows={d.channels.map((q, i) => [
           locate ? (
             <Button kind="small" onClick={() => locate(q.name)}>
@@ -226,9 +293,10 @@ function QcTable({ data: d, locate }) {
           ),
           fmt(q.flat_window_fraction * 100) + "%",
           fmt(q.excessive_amplitude_window_fraction * 100) + "%",
+          ...(hasOffsets ? [fmt(q.median_uv, 4), fmt(q.centered_max_uv, 4)] : []),
           fmt(d.line_noise_ratios?.["50"]?.[i]),
           fmt(d.line_noise_ratios?.["60"]?.[i]),
-          q.issues.join(" · ") || "—",
+          q.issues?.map((issue) => flags[issue] || issue).join(" · ") || "—",
         ])}
       />
     </div>

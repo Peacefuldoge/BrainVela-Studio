@@ -30,7 +30,7 @@ def check_web_core():
     try:
         from inspect import signature
 
-        from eeg_agent import batch, mat, preview, quality_reports, science
+        from eeg_agent import batch, egi, lemon, mat, preview, quality_reports, science
         from eeg_agent.persistence import SessionStore
         from eeg_agent.schema import QcArgs
 
@@ -39,6 +39,8 @@ def check_web_core():
                 callable(entry)
                 for entry in (
                     preview.inspect_numeric,
+                    egi.check_egi,
+                    lemon.unpack_lemon,
                     mat.matrix_header,
                     preview.signal_preview,
                     preview.compare_recordings,

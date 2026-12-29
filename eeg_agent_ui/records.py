@@ -7,10 +7,18 @@ import uuid
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from eeg_agent import SUPPORTED_RAW
-from eeg_agent.reproducibility import sha256_file, source_bundle
+from eeg_agent.lemon import raw_archive, unpack_lemon
+from eeg_agent.reproducibility import (
+    fingerprint_paths,
+    sha256_file,
+    source_bundle,
+    source_paths,
+)
 
+from eeg_agent_ui import counts
 from eeg_agent_ui.catalog import NUMERIC_INPUTS
 
 SAMPLES = {
@@ -89,6 +97,18 @@ def example(root, name):
     return dest
 
 
+def import_lemon(root, src, name):
+    uploads = output_dir(root, "uploads")
+    dest = uploads / uuid.uuid4().hex
+    with TemporaryDirectory(dir=uploads) as folder:
+        path = Path(folder)
+        header = unpack_lemon(src, path, name=name)
+        dest.mkdir()
+        for item in path.iterdir():
+            item.rename(dest / item.name)
+    return dest / header.name
+
+
 def copy_upload(root, items):
     """Keep a format's sidecars together, never mix different upload attempts."""
     if not 1 <= len(items) <= 4:
@@ -107,7 +127,13 @@ def copy_upload(root, items):
             raise ValueError("上传文件名无效或重名")
         names.add(name.casefold())
         total += Path(src).stat().st_size
-        if suffix in SUPPORTED_RAW:
+        if raw_archive(name) and len(items) == 1 and total <= MAX_UPLOAD:
+            return import_lemon(root, src, name)
+        if counts.supported(name) and len(items) == 1:
+            if total > counts.MAX_BYTES:
+                raise ValueError("三通道计数文件不能超过 32 MiB")
+            primary.append(name)
+        elif suffix in SUPPORTED_RAW:
             primary.append(name)
         elif suffix not in {".eeg", ".vmrk", ".fdt"}:
             raise ValueError("不支持此格式")
@@ -127,7 +153,14 @@ def data_path(session, value, *, directory=False):
         if not path.is_dir():
             raise ValueError("请选择目录")
         return path
-    return session.tools._resolve(path, output_allowed=False, suffix=SUPPORTED_RAW)
+    if raw_archive(path.name):
+        source = session.tools._resolve(path, output_allowed=False, suffix={".gz"})
+        return import_lemon(session.output_root, source, source.name)
+    return session.tools._resolve(path, output_allowed=False, suffix=extensions(path))
+
+
+def extensions(path):
+    return {".txt"} if counts.supported(path) else SUPPORTED_RAW
 
 
 def browse(session, path=".", *, page=0, query=""):
@@ -141,7 +174,9 @@ def browse(session, path=".", *, page=0, query=""):
         if not resolved.is_relative_to(root) or resolved.is_relative_to(session.output_root):
             continue
         folder = p.is_dir()
-        if not folder and (not p.is_file() or p.suffix.lower() not in SUPPORTED_RAW):
+        if not folder and (
+            not p.is_file() or (p.suffix.lower() not in extensions(p) and not raw_archive(p.name))
+        ):
             continue
         items.append(
             {
@@ -177,9 +212,29 @@ def fingerprint(session, params):
     )
 
 
-def stamp(path):
-    stat = Path(path).stat()
-    return [stat.st_size, stat.st_mtime_ns]
+def view_fingerprint(session, source):
+    """Include linked samples for recordings, allow verified single-file outputs."""
+    path = session.tools._resolve(source, suffix=SUPPORTED_RAW)
+    if path.suffix.lower() in {".set", ".vhdr", ".fif"}:
+        return fingerprint(session, {"source": path})
+    return fingerprint_paths([path])
+
+
+def stamp(path, session=None):
+    """Track a recording's linked samples and markers as well as its header."""
+    path = Path(path)
+    stat = path.stat()
+    result = [stat.st_size, stat.st_mtime_ns]
+    if session is not None and path.suffix.lower() in {".set", ".vhdr"}:
+        paths = source_paths(
+            path,
+            data_root=session.data_root,
+            upload_root=session.output_root / "uploads",
+        )
+        for companion in paths[1:]:
+            item = companion.stat()
+            result.append([str(companion), item.st_size, item.st_mtime_ns])
+    return result
 
 
 def numeric_settings(session, source, options):
@@ -213,7 +268,7 @@ def verified_path(session, info):
     """Never open a new recording under a previous processing run's identity."""
     if _sample_status(session.output_root, Path(info["path"])) is False:
         raise ValueError(_CHANGED_SAMPLE)
-    path = session.tools._resolve(info["path"], suffix=SUPPORTED_RAW)
+    path = session.tools._resolve(info["path"], suffix=extensions(info["path"]))
     if info.get("output_sha256") and sha256_file(path) != info["output_sha256"]:
         raise ValueError("处理输出已改变，请从原始记录重新运行，或恢复与归档一致的文件。")
     return path
@@ -225,8 +280,18 @@ def describe(session, info):
     try:
         path = verified_path(session, info)
         inputs = info["settings"]
-        record["stamp"] = stamp(path)
+        record["stamp"] = stamp(path, session)
         ext = path.suffix.lower()
+        if counts.supported(path):
+            digest, values = counts.read(path)
+            record.update(
+                kind="counts",
+                n_channels=3,
+                n_samples=len(values),
+                digest=digest,
+                initial_counts=counts.segment(values, 0),
+            )
+            return record
         if ext in {".npz", ".npy", ".mat"}:
             from eeg_agent.mat import StructuredEEG
             from eeg_agent.preview import inspect_numeric
@@ -234,7 +299,8 @@ def describe(session, info):
             try:
                 head = inspect_numeric(session.tools, path, **inputs)
             except StructuredEEG:
-                record["kind"] = "continuous"
+                # Defer loading the full EEG.data structure until a signal request.
+                record.update(kind="continuous", can_preview=True)
                 return record
             record.update(head)
             record["n_channels"] = len(head["channels"])
@@ -248,10 +314,22 @@ def describe(session, info):
             else:
                 record["duration_seconds"] = head["n_samples"] / head["sfreq"]
             record["can_preview"] = True
+        elif ext == ".raw":
+            from eeg_agent.egi import check_egi
+
+            head = check_egi(path)
+            record.update(
+                head,
+                kind="continuous",
+                can_preview=True,
+                channels_assumed=True,
+                source_unit="V",
+                duration_seconds=head["n_samples"] / head["sfreq"],
+            )
         else:
             # Avoid preloading a large continuous recording on every session restore.
             record["kind"] = "continuous"
-            record["can_preview"] = ext in {".edf", ".bdf"}
+            record["can_preview"] = ext in {".edf", ".bdf", ".set", ".vhdr"}
     except (ValueError, KeyError, OSError, ImportError, RuntimeError, EOFError) as exc:
         record["error"] = str(exc)
     return record

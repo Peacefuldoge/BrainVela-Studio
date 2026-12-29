@@ -93,6 +93,11 @@ def prepare(session, ctx, tool, params, *, pending=None, retry=False):
             raise ValueError(" ".join(report.errors))
         proof = fingerprint(session, params)
         review.update(warnings=list(report.warnings), files=proof)
+        if str(params["source"]).lower().endswith(".raw"):
+            from eeg_agent.egi import check_egi
+
+            if check_egi(params["source"])["unit_assumed"]:
+                review["warnings"].append("EGI 缺少标定，当前按每计数 1 µV 读取，请核对采集设置。")
     review["effective"] = effective_window(
         params["preprocessing"] if tool == "batch_preprocess" else params
     )

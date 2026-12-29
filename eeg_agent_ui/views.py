@@ -17,6 +17,8 @@ class View(BaseModel):
     channels: list[str] = Field(min_length=1, max_length=32)
     channel: str
     gain: float = 1
+    # Views saved before per-channel centering must keep their original zero.
+    wave_scale: Literal["channel", "common", "raw"] = "raw"
     band: str = ""
     relative: bool = False
     zoom: int = 1
@@ -57,6 +59,23 @@ class View(BaseModel):
         return params
 
 
+def waveform_layout(data, view):
+    """Display offsets and µV per row. Keep in sync with TraceChart."""
+    import numpy as np
+
+    n = len(data["selected_channels"])
+    if view.wave_scale == "raw":
+        span = max(1, float(np.ceil(np.max(data["max_abs_uv"]) * 2.3 / 5) * 5))
+        return np.zeros(n), np.full(n, span / view.gain)
+    centers = np.asarray(data["median_uv"], dtype=float)
+    deviations = np.asarray(data["p99_abs_dev_uv"], dtype=float)
+    spans = 2.4 * np.where(deviations > 0, deviations, data["ptp_uv"])
+    active = spans[spans > 0]
+    common = np.median(active) if active.size else 1.0
+    spans = np.where((spans > 0) & (view.wave_scale == "channel"), spans, common)
+    return centers, spans / view.gain
+
+
 def plot_png(data, settings):
     """Render only the requested view using the same Core arrays as the Web client."""
     import numpy as np
@@ -82,19 +101,34 @@ def plot_png(data, settings):
     )
     if v.tab == "wave":
         traces = np.asarray(data["traces"])
-        scale = max(1, float(np.ceil(np.max(data["max_abs_uv"]) * 2.3 / 5) * 5)) / v.gain
+        centers, spans = waveform_layout(data, v)
         duration = data["window_seconds"] / v.zoom
         origin = data["window_start_sec"] or 0
         start = origin + v.offset * (data["window_seconds"] - duration)
         t = np.asarray(data["time_sec"]) + origin
+        labels = []
         for i, trace in enumerate(traces):
-            values = np.where(np.abs(trace / scale) <= 0.5, i - trace / scale, np.nan)
+            relative = (trace - centers[i]) / spans[i]
+            clipped = (abs(relative) > 0.5) & (t >= start) & (t <= start + duration)
+            values = i - np.clip(relative, -0.5, 0.5)
             ax.plot(t, values, color="#00766d" if i == k else "#4169ae", lw=1)
-        ax.set_yticks(range(len(names)), names)
+            if clipped.any():
+                ax.scatter(t[clipped], values[clipped], s=6, color="#b45817", zorder=3)
+            suffix = " (flat)" if data["ptp_uv"][i] == 0 else ""
+            labels.append(
+                f"{names[i]}{suffix}   {spans[i]:.3g}"
+                if v.wave_scale == "channel"
+                else names[i] + suffix
+            )
+        ax.set_yticks(range(len(names)), labels)
         ax.set_ylim(len(names) - 0.5, -0.5)
         ax.set_xlim(start, start + duration)
         label = "Recording" if data["window_start_sec"] is not None else "Window"
-        ax.set_xlabel(f"{label} time (s)    /    {scale:g} µV per row")
+        value = "per-channel" if v.wave_scale == "channel" else f"{spans[0]:g}"
+        origin_label = "raw zero" if v.wave_scale == "raw" else "median centered"
+        ax.set_xlabel(
+            f"{label} time (s)    /    {origin_label}    /    {value} µV per row    /    orange = clipped"
+        )
     elif v.tab == "psd":
         f = np.asarray(data["psd"]["freq_hz"])
         y = np.asarray(data["psd"]["values"][k])
