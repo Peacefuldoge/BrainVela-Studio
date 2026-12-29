@@ -319,9 +319,12 @@ def test_directory_batch_and_resume(page, server):
         )
     shutil.copyfile(data.parent / "ready.npz", data / "ready.npz")
     np.save(data / "no_rate.npy", rng.normal(size=(4, 3000)))
+    # A separate flat recording must stop at QC, independently of the short file's processing failure.
+    np.savez(data / "flat.npz", data=np.zeros((4, 3000)), sfreq=250,
+             channel_names=["F3", "F4", "C3", "C4"], data_unit="uV")
     np.savez(
         data / "too_short.npz",
-        data=rng.normal(size=(4, 110)),
+        data=np.tile(10 * np.sin(2 * np.pi * 10 * np.arange(110) / 250), (4, 1)),
         sfreq=250,
         channels=["F3", "F4", "C3", "C4"],
         data_unit="uV",
@@ -333,16 +336,18 @@ def test_directory_batch_and_resume(page, server):
     page.get_by_label("ICA 去眼电").select_option("none")
     btn(page, "预检批次").click()
     confirmation = page.get_by_test_id("confirmation")
-    expect(confirmation).to_contain_text("可处理 3 条 · 跳过 2 条")
+    expect(confirmation).to_contain_text("可处理 4 条 · 跳过 2 条")
     snapshot(page, "batch-preview")
     btn(page, "确认运行").click()
-    expect(page.get_by_text("已完成 2 · 失败 1")).to_be_visible(timeout=60000)
+    expect(page.get_by_text("已完成 2 · 失败 1 · 需复核 1")).to_be_visible(timeout=30000)
+    expect(page.get_by_text("平直或低方差信号", exact=False)).to_be_visible()
     snapshot(page, "batch")
     btn(page, "复核并重试未完成项").click()
     expect(confirmation).to_contain_text("仅重试")
     btn(page, "确认运行").click()
     idle(page)
-    expect(page.get_by_text("已完成 2 · 失败 1")).to_be_visible(timeout=60000)
+    expect(page.get_by_text("已完成 2 · 失败 1 · 需复核 1")).to_be_visible(timeout=30000)
+    expect(page.get_by_text("平直或低方差信号", exact=False)).to_be_visible()
     btn(page, "打开输出").first.click()
     expect(page.get_by_test_id("active-source")).to_contain_text("_preprocessed.npz")
     btn(page, "返回原始").click()

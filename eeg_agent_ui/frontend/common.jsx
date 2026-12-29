@@ -24,6 +24,8 @@ const statusText = {
   awaiting_approval: "待审批",
   rejected: "已拒绝",
   interrupted: "中断",
+  partial_success: "部分成功",
+  started: "已开始",
   partial_failure: "部分失败",
   pending: "待执行",
   pass: "通过",

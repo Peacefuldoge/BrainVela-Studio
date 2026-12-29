@@ -313,3 +313,17 @@ def test_batch_cli_rag_url_wiring(monkeypatch, tmp_path, capsys):
     assert data["status"] == "completed"
     assert len(data["citations"]) == 1
     assert data["citations"][0]["title"] == "Batch Ref"
+
+
+
+def test_v043_literature_sources_share_workbench_citations():
+    source = {"citation": "S1", "title": "EEG", "excerpt": "wPLI", "doi": "10.test/1"}
+    record = {"trace": [
+        {"tool": "search_eeg_literature", "result": {"sources": [source]}},
+        {"tool": "lookup_eeg_evidence", "result": {"citations": [
+            {"id": "S1", "title": "EEG", "snippet": "wPLI", "doi": "10.test/1"}
+        ]}},
+    ]}
+    citations = extract_trace_citations(record)
+    assert len(citations) == 1 and citations[0]["snippet"] == "wPLI"
+    assert "[S1]" in format_trace_citations(record)

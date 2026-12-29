@@ -451,7 +451,7 @@ function BatchData({ c, row }) {
   return (
     <div className="e-stack">
       <b>
-        已完成 {r.completed} · 失败 {r.failed} · 待执行 {r.pending || 0} · 跳过 {row.batch.skipped.length}
+        已完成 {r.completed} · 失败 {r.failed} · 需复核 {r.requires_review || 0} · 待执行 {r.pending || 0} · 跳过 {row.batch.skipped.length}
       </b>
       <Table
         head={["输入", "状态", "产物或原因"]}
@@ -464,7 +464,19 @@ function BatchData({ c, row }) {
                 打开输出
               </Button>
             ) : (
-              x.error
+              x.status === "requires_review" ? (
+                <span>
+                  {x.qc?.flagged_channels?.length > 0 && ("标记通道 " + x.qc.flagged_channels.join("、") + " · ")}
+                  {x.qc?.issues?.length
+                    ? x.qc.issues.map((issue) => ({
+                        flat_or_low_variance: "平直或低方差信号",
+                        high_amplitude: "振幅过高",
+                        line_noise: "工频干扰",
+                        non_finite: "包含非有限值",
+                      }[issue] || issue)).join("、")
+                    : x.qc?.error || x.error} · 请单独检查该记录，批量审批不会跳过质控。
+                </span>
+              ) : x.error
             ),
           ]),
           ...row.batch.skipped.map((x) => [x.source, "跳过", x.reason]),

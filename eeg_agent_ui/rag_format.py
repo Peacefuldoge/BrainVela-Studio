@@ -117,12 +117,17 @@ def extract_trace_citations(report: dict[str, Any]) -> list[dict[str, Any]]:
     used_ids: set[str] = set()
 
     for entry in trace:
-        if not isinstance(entry, dict) or entry.get("tool") != "lookup_eeg_evidence":
+        if not isinstance(entry, dict) or entry.get("tool") not in ("lookup_eeg_evidence", "search_eeg_literature"):
             continue
         result = entry.get("result")
         if not isinstance(result, dict):
             continue
         citations = result.get("citations")
+        if citations is None and isinstance(result.get("sources"), list):
+            citations = [
+                {**item, "id": item.get("citation"), "snippet": item.get("excerpt")}
+                for item in result["sources"] if isinstance(item, dict)
+            ]
         if not isinstance(citations, list):
             continue
         for item in citations:

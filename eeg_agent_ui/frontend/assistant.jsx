@@ -11,9 +11,9 @@ function Job({ c, job: j }) {
       </small>
       {progress.total && (
         <div className="e-stack">
-          <progress max={progress.total} value={(progress.completed || 0) + (progress.failed || 0)} />
+          <progress max={progress.total} value={(progress.completed || 0) + (progress.failed || 0) + (progress.requires_review || 0)} />
           <small>
-            {progress.completed} 完成 · {progress.failed} 失败 · {progress.pending} 待执行 · {progress.total}{" "}
+            {progress.completed} 完成 · {progress.failed} 失败 · {progress.requires_review || 0} 需复核 · {progress.pending} 待执行 · {progress.total}{" "}
             总计
           </small>
         </div>
@@ -97,11 +97,17 @@ function Progress({ data }) {
         <span className="e-spin" />
         {data.title}
       </div>
+      {p?.step_id && (
+        <small>
+          步骤 {p.step_id} · {p.tool} · {statusText[p.phase] || p.phase}
+          {p.duration_ms != null && (" · " + fmt(p.duration_ms, 0) + " ms")}
+        </small>
+      )}
       {p?.total && (
         <>
-          <progress max={p.total} value={(p.completed || 0) + (p.failed || 0)} />
+          <progress max={p.total} value={(p.completed || 0) + (p.failed || 0) + (p.requires_review || 0)} />
           <small>
-            {p.index} / {p.total} · {baseName(p.file)} · {p.phase}
+            {p.index} / {p.total} · {baseName(p.file)} · {statusText[p.phase] || p.phase} · {p.requires_review || 0} 需复核
           </small>
         </>
       )}

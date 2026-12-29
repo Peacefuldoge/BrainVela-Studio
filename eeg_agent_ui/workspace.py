@@ -332,6 +332,8 @@ class Workspace:
         saved = []
         for index, entry in enumerate(record.get("trace", [])):
             tool = entry.get("tool")
+            if tool == "search_eeg_literature":
+                tool = "lookup_eeg_evidence"
             if not tool or not ("result" in entry or "error" in entry):
                 continue
             params = entry.get("arguments") or {}

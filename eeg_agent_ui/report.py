@@ -50,6 +50,7 @@ FIELDS = {
     "completed": "完成",
     "failed": "失败",
     "pending": "待处理",
+    "requires_review": "需复核",
     "n_skipped": "跳过",
     "common_channels": "共同实测通道",
     "error": "错误",
