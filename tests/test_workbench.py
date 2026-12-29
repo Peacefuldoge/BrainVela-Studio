@@ -164,6 +164,36 @@ def test_real_numeric_preview_and_reopening_a_pinned_window(desk):
     assert row["state"]["source"] == state["source"]
 
 
+def test_eeglab_mat_keeps_manual_inspection(desk):
+    from scipy.io import savemat
+
+    path = desk.session.data_root / "struct.mat"
+    savemat(path, {"EEG": {"data": np.ones((2, 500)), "srate": 128}})
+    record = action(desk, "open", path=path.name)["state"]["record"]
+    assert not record["can_preview"] and "error" not in record
+    record = action(desk, "run", tool="inspect_eeg")["state"]["record"]
+    assert record["shape"] == [2, 500] and record["sfreq"] == 128
+
+
+def test_mat_overview_preview_validation_qc_and_processing(desk):
+    from scipy.io import savemat
+
+    path = desk.session.data_root / "record.mat"
+    with np.load(path.with_name("raw.npz")) as raw:
+        data = raw["data"]
+    savemat(path, {"EEG": data, "samplingRate": 250, "Impedances_0": np.zeros((4, 1))})
+    record = action(desk, "open", path=path.name)["state"]["record"]
+    assert record["can_preview"] and record["shape"] == [4, 2500]
+    assert record["sfreq"] == 250 and record["duration_seconds"] == 10
+    assert record["channels_assumed"] and record["unit_assumed"]
+    assert action(desk, "signal")["signal"]["ptp_uv"][0] == pytest.approx(12, abs=0.1)
+    assert action(desk, "run", tool="inspect_eeg")["state"]["record"]["shape"] == [4, 2500]
+    assert action(desk, "run", tool="validate_eeg")["detail"]["result"]["status"] == "pass"
+    assert action(desk, "run", tool="assess_eeg_quality")["detail"]["result"]["n_channels"] == 4
+    check = action(desk, "prepare", tool="preprocess_eeg", params={"use_ica": False})["review"]
+    assert action(desk, "confirm", ticket=check["ticket"])["state"]["record"]["kind"] == "windowed"
+
+
 def test_numeric_parameters_bare_npy_reused_for_qc_and_preview(desk):
     assert action(desk, "open", path="numeric.npy")["state"]["record"]["error"]
     result = action(

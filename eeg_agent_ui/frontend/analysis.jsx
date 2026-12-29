@@ -188,6 +188,8 @@ function Information({ c }) {
           ["路径", r.path],
           ["数据形状", r.shape?.join(" × ") || "请检查记录"],
           ["采样率", r.sfreq ? fmt(r.sfreq) + " Hz" : "请检查记录"],
+          ...(r.source_unit ? [["输入单位", r.source_unit + (r.unit_assumed ? "（假定，请核对）" : "")]] : []),
+          ...(r.channels_assumed ? [["通道来源", "自动编号，未确认电极位置"]] : []),
           ["通道", r.channels?.join(" · ") || "请检查记录"],
           [
             r.kind === "windowed" ? "窗口累计时长（含重叠）" : "记录时长",

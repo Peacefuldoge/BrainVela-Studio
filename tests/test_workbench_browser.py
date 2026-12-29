@@ -349,6 +349,34 @@ def test_directory_batch_and_resume(page, server):
     expect(page.get_by_test_id("active-source")).to_have_text("a.npz")
 
 
+def test_mat_upload_overview_and_qc(page, tmp_path):
+    import numpy as np
+    from playwright.sync_api import expect
+    from scipy.io import savemat
+
+    path = tmp_path / "synthetic-matrix.mat"
+    data = np.random.default_rng(22).normal(size=(129, 2651))
+    savemat(path, {"EEG": data, "samplingRate": 250, "Impedances_0": np.zeros((129, 1))})
+    idle(page)
+    with page.expect_file_chooser() as chooser:
+        btn(page, "上传 EEG").click()
+    chooser.value.set_files(path)
+    expect(page.get_by_test_id("active-source")).to_have_text(path.name)
+    expect(page.get_by_test_id("wave-chart")).to_be_visible(timeout=30000)
+    btn(page, "记录信息").click()
+    overview = page.locator("main.e-content")
+    for value in ("129 × 2651", "250 Hz", "自动编号", "EEG129", "假定，请核对"):
+        expect(overview).to_contain_text(value)
+    btn(page, "检查记录").click()
+    idle(page)
+    btn(page, "信号分析").click()
+    btn(page, "记录信息").click()
+    expect(overview).to_contain_text("129 × 2651")
+    expect(overview).not_to_contain_text("请检查记录")
+    btn(page, "通道质控").click()
+    expect(page.get_by_test_id("qc-table")).to_be_visible()
+
+
 def test_new_project_upload_configure_and_reload(page, tmp_path):
     import numpy as np
     from playwright.sync_api import expect

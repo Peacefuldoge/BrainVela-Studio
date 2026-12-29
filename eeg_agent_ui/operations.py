@@ -209,10 +209,19 @@ def invoke(desk, tool, params, *, review=None, related_id=None):
             desk.record.update(
                 {
                     k: result[k]
-                    for k in ("n_channels", "sfreq", "channels", "annotation_count", "duration_seconds")
+                    for k in (
+                        "n_channels",
+                        "sfreq",
+                        "channels",
+                        "annotation_count",
+                        "duration_seconds",
+                        "channels_assumed",
+                    )
                     if k in result
                 }
             )
+            if "shape" in result:
+                desk.record.setdefault("shape", result["shape"])
         db.finish_job(run_id, status, result_id=result_id)
     except Exception as exc:
         db.finish_job(run_id, "failed", error=str(exc))

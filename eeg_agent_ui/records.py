@@ -227,10 +227,15 @@ def describe(session, info):
         inputs = info["settings"]
         record["stamp"] = stamp(path)
         ext = path.suffix.lower()
-        if ext in {".npz", ".npy"}:
+        if ext in {".npz", ".npy", ".mat"}:
+            from eeg_agent.mat import StructuredEEG
             from eeg_agent.preview import inspect_numeric
 
-            head = inspect_numeric(session.tools, path, **inputs)
+            try:
+                head = inspect_numeric(session.tools, path, **inputs)
+            except StructuredEEG:
+                record["kind"] = "continuous"
+                return record
             record.update(head)
             record["n_channels"] = len(head["channels"])
             if head["kind"] == "windowed":
