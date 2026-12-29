@@ -89,6 +89,29 @@ function Tasks({ c }) {
     </div>
   );
 }
+// Only render known elements. Never insert message HTML or spread model attributes.
+const messageTags = new Set(
+  "p h1 h2 h3 h4 h5 h6 strong em s pre code blockquote ul ol li table thead tbody tr th td span".split(" "),
+);
+function messageNode(node, key) {
+  if (typeof node === "string") return node;
+  const [tag, children, value] = node;
+  if (tag === "br") return <br key={key} />;
+  if (tag === "hr") return <hr key={key} />;
+  const content = children.map(messageNode);
+  if (tag === "a" && /^https?:\/\//i.test(value)) {
+    return <a key={key} href={value} target="_blank" rel="noopener noreferrer">{content}</a>;
+  }
+  if (tag === "ol") return <ol key={key} start={value}>{content}</ol>;
+  if (tag === "table") {
+    return <div className="e-md-table" key={key}><table>{content}</table></div>;
+  }
+  return React.createElement(messageTags.has(tag) ? tag : React.Fragment, { key }, content);
+}
+function MessageBody({ text, markup }) {
+  return markup ? <div className="e-markdown">{markup.map(messageNode)}</div> : <p>{text}</p>;
+}
+
 function Progress({ data }) {
   const p = data.progress;
   return (
@@ -111,7 +134,7 @@ function Progress({ data }) {
           </small>
         </>
       )}
-      {data.text && <p>{data.text}</p>}
+      {data.text && <MessageBody text={data.text} markup={data.markup} />}
     </div>
   );
 }
@@ -322,11 +345,11 @@ function TransformPrompts({ c, set }) {
 }
 function Assistant({ c }) {
   const { state: s, assistText: text, setAssistText: set } = c;
-  const [recent, update] = useState("");
+  const [recent, update] = useState(null);
   const submit = async () => {
     const reply = await c.act("ask", { text });
     if (reply) {
-      update(reply.answer || "");
+      update({ text: reply.answer, markup: reply.markup });
       set("");
     }
   };
@@ -366,10 +389,12 @@ function Assistant({ c }) {
         {s.history.map((m, i) => (
           <div key={i} className={"e-turn " + m.role}>
             <small>{m.role === "user" ? "我" : "助手"}</small>
-            <p>{m.content}</p>
+            <MessageBody text={m.content} markup={m.markup} />
           </div>
         ))}
-        {!!recent && s.history.at(-1)?.content !== recent && <p>{recent}</p>}
+        {recent?.text && s.history.at(-1)?.content !== recent.text && (
+          <MessageBody text={recent.text} markup={recent.markup} />
+        )}
         <div ref={latest} />
       </div>
       {c.live && <Progress data={c.live} />}

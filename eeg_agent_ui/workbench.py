@@ -10,6 +10,7 @@ from eeg_agent import STRATEGIES, SUPPORTED_RAW
 from eeg_agent.transform_catalog import transform_catalog
 
 from eeg_agent_ui import catalog, counts, operations, outputs, records, views
+from eeg_agent_ui.message_markup import markup
 from eeg_agent_ui.workspace import Workspace, json_value
 
 
@@ -121,7 +122,9 @@ class Workbench:
                 "strategy": s.strategy,
                 "strategies": list(STRATEGIES),
                 "model": s.model_name,
-                "history": s.get_history(limit=30),
+                "history": [
+                    {**m, "markup": markup(m["content"])} for m in s.get_history(limit=30)
+                ],
                 "rag": s.rag_enabled,
                 "record": self.record,
                 "source": s.current_file or "",
@@ -334,7 +337,8 @@ class Workbench:
             self.live = {}
         if record and record["status"] == "awaiting_approval":
             return {"review": self._review_agent(record["thread_id"])}
-        return {"answer": record["answer"] if record else stream["text"]}
+        answer = record["answer"] if record else stream["text"]
+        return {"answer": answer, "markup": markup(answer)}
 
     def sync_agent(self, record):
         self.db.archive_agent(record)
@@ -393,7 +397,10 @@ class Workbench:
         """The browser sends choices, never a trusted session, tool call or filesystem result."""
         op = payload["op"]
         if op == "live":
-            return json_value(self.live)
+            live = json_value(self.live)
+            if live.get("text"):
+                live["markup"] = markup(live["text"])
+            return live
         if not self.lock.acquire(blocking=False):
             raise ValueError("当前操作正在执行，请稍候")
         try:

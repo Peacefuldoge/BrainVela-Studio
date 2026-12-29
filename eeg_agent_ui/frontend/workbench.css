@@ -1008,6 +1008,65 @@
 .eeg-app .e-task p {
   white-space: pre-wrap;
 }
+.eeg-app .e-markdown {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  max-width: 100%;
+}
+.eeg-app .e-markdown > * + * {
+  margin-top: 0.65em;
+}
+.eeg-app .e-markdown p {
+  white-space: normal;
+}
+.eeg-app .e-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 680;
+  line-height: 1.4;
+  font-size: 1.08em;
+}
+.eeg-app .e-markdown :is(h1, h2) {
+  font-size: 1.22em;
+}
+.eeg-app .e-markdown ul,
+.eeg-app .e-markdown ol {
+  padding-inline-start: 1.6em;
+  list-style: disc outside;
+}
+.eeg-app .e-markdown ol {
+  list-style-type: decimal;
+}
+.eeg-app .e-markdown li + li {
+  margin-top: 0.25em;
+}
+.eeg-app .e-markdown blockquote {
+  border-left: 3px solid var(--sea);
+  padding-left: 0.8em;
+  color: var(--sub);
+}
+.eeg-app .e-markdown a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.eeg-app .e-markdown :not(pre) > code,
+.eeg-app .e-markdown pre {
+  background: var(--soft);
+  border-radius: 5px;
+  padding: 0.12em 0.3em;
+}
+.eeg-app .e-markdown pre,
+.eeg-app .e-md-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.eeg-app .e-markdown pre {
+  padding: 10px;
+  white-space: pre;
+}
+.eeg-app .e-md-table :is(th, td) {
+  position: static;
+  padding: 6px 9px;
+  min-width: 5em;
+}
 .eeg-app .e-history {
   display: flex;
   flex-direction: column;

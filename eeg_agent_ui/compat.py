@@ -27,6 +27,11 @@ EEGSession, STRATEGIES, SUPPORTED_RAW = check_core()
 def check_web_core():
     """The CLI still works with the earlier 0.4 API. The Web tools need the new contracts."""
     check_core()
+    # Core probes this entry point before reusing an existing web environment.
+    try:
+        from eeg_agent_ui.message_markup import markup  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError("工作台缺少 Markdown 依赖，请重新安装 eeg-agent-ui[web]。") from exc
     try:
         from inspect import signature
 

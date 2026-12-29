@@ -43,6 +43,25 @@ def action(desk, op, **values):
     return response
 
 
+def test_markdown_live_and_final_preserve_source(desk):
+    from eeg_agent_ui.message_markup import markup
+
+    text = "### 频谱\n\n2. **主峰**\n3. `EEG2`\n\n---\n\n~~待核实~~"
+
+    def events():
+        yield {"type": "token", "text": text[:13]}
+        preview = desk.dispatch({"op": "live"})
+        assert preview["markup"][0][0] == "h3"
+        assert preview["text"] == text[:13]
+        yield {"type": "token", "text": text[13:]}
+
+    reply = desk._consume(events())
+    assert reply["answer"] == text
+    assert reply["markup"] == markup(text)
+    assert reply["markup"][1][2] == 2
+    assert desk.dispatch({"op": "live"}) == {}
+
+
 def test_button_eligibility_and_untrusted_payloads(desk):
     s = action(desk, "open", path="raw.npz")["state"]
     assert s["record"]["kind"] == "continuous"

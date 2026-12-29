@@ -9,7 +9,7 @@ description = "Optional Chainlit Web UI and Codex-style terminal chat for EEG-Ag
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["eeg-agent-core[agent]>=0.4.2,<0.5.0"]
+dependencies = ["eeg-agent-core[agent]>=0.4.2,<0.5.0", "markdown-it-py>=3,<5"]
 
 [project.optional-dependencies]
 web = ["chainlit>=2.0,<3"]

@@ -513,6 +513,24 @@ def model_url():
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             end = "stop"
             reply = {"role": "assistant", "content": "模拟回复 · 已收到消息。"}
+            if body["messages"][-1].get("content") == "Markdown 示例":
+                reply["content"] = """### 实际主峰
+
+* **50 Hz** · `EEG2`
+
+> 需复核
+
+| 采样率 |
+| --- |
+| 250 |
+
+```text
+**raw**
+```
+
+[资料](https://example.org/) [危险](javascript:alert(1))
+<img src=x onerror=alert(1)> ![图片](https://example.org/pixel)
+"""
             if body.get("tools"):
                 transform = any(
                     m["role"] == "user" and "调用 transform_eeg" in m["content"]
@@ -584,6 +602,31 @@ def model_url():
         finally:
             srv.shutdown()
             worker.join(timeout=5)
+
+
+def test_assistant_markdown_survives_reload(page):
+    from playwright.sync_api import expect
+
+    btn(page, "助手").click()
+    pane = page.get_by_role("dialog")
+    pane.get_by_label("提问内容").fill("Markdown 示例")
+    pane.get_by_role("button", name="发送", exact=True).click()
+    reply = pane.locator(".e-turn.assistant").last
+    expect(reply).to_contain_text("实际主峰", timeout=20000)
+    for reload in (False, True):
+        if reload:
+            page.reload()
+            btn(page, "助手").click(timeout=25000)
+        expect(reply.locator("h3")).to_have_text("实际主峰")
+        expect(reply.locator("li strong")).to_have_text("50 Hz")
+        expect(reply.locator("li code")).to_have_text("EEG2")
+        expect(reply.locator("table td")).to_have_text("250")
+        expect(reply.locator("pre code")).to_have_text("**raw**")
+        expect(reply.locator("blockquote")).to_contain_text("需复核")
+        expect(reply.locator("a")).to_have_attribute("href", "https://example.org/")
+        expect(reply.locator("img, script, iframe")).to_have_count(0)
+        expect(reply).to_contain_text("<img")
+        assert reply.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
 
 
 def test_agent_approval_survives_reload_and_restores_output(page):
