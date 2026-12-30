@@ -18,6 +18,7 @@ def brand_studio(ui, public_dir):
     favicon = folder / "favicon.svg"
     # Upgrade the bundled 0.5.x icon only. Labs may supply their own artwork.
     previous_icons = {
+        "32a1b6f7154b537ad8b5d95e42901c6e21760006e1f11f0c1da776388506335d",
         "c278f45533c82fd1682d14ca01d062872a0c549546627db3c5a8924a4073cfb5",
         "94d2e7620c80cbcc861c83cee2a401bafe5a0bac30c93092325e49738b95f36f",
     }

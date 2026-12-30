@@ -45,12 +45,12 @@
 </g>
 <g transform="translate(61 79) scale(1.39)"><rect width="100" height="100" rx="24" fill="#09283B"/>
 <g transform="translate(0 3)">
-<path d="M23 13Q24 21 31 22Q24 23 23 31Q22 23 15 22Q22 21 23 13Z" fill="#FFB66B"/>
-<path d="M49 16C46 22 38 21 34 28C27 30 24 35 24 40C19 44 20 53 16 60Q31 53 47 59C44 50 49 43 47 36C45 29 50 23 49 16Z" fill="#55E6C3"/>
-<path d="M55 21C56 27 51 32 53 38C55 45 51 51 54 60Q68 55 84 61C80 54 82 46 77 42C77 36 72 32 67 30C64 25 59 25 55 21Z" fill="#F0FBF9"/>
+<circle cx="29" cy="25" r="5.7" fill="#FFB66B"/>
+<path d="M16 60Q38 31 61 14Q46 36 48 59Q32 53 16 60Z" fill="#55E6C3"/>
+<path d="M54 60Q52 43 62 25L82 62Q69 55 54 60Z" fill="#F0FBF9"/>
 <path d="M12 71C21 70 25 65 35 65C43 65 45 76 50 76C55 76 57 66 65 66C75 66 79 71 88 71" stroke="#55E6C3" stroke-width="5.4" stroke-linecap="round" fill="none"/>
 </g><rect x="1" y="1" rx="23" width="98" height="98" fill="none" stroke="#3A6170"/></g>
-<path d="M945 31Q947 47 962 49Q947 51 945 67Q943 51 928 49Q943 47 945 31Z" fill="#FFB66B"/>
+<circle cx="945" cy="49" r="14" fill="#FFB66B" opacity=".18"/><circle cx="945" cy="49" r="7" fill="#FFB66B"/>
 <g font-family="Arial, Helvetica, sans-serif">
 <text x="234" y="94" font-size="20" font-weight="700" letter-spacing="5" fill="#81D5FF">STUDIO</text>
 <text x="230" y="182" font-size="92" font-weight="700" letter-spacing="-5" fill="#EFFCF9">Brain<tspan fill="#55E6C3">Vela</tspan></text>
