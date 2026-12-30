@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "brainvela-studio"
-version = "0.5.2"
+version = "0.5.3"
 description = "Optional Chainlit Web UI and Codex-style terminal chat for BrainVela Core"
 readme = "README.md"
 license = "MPL-2.0"
