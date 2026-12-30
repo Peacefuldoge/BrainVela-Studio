@@ -46,9 +46,9 @@
 <g transform="translate(61 79) scale(1.39)"><rect width="100" height="100" rx="24" fill="#09283B"/>
 <g transform="translate(0 3)">
 <circle cx="29" cy="25" r="5.7" fill="#FFB66B"/>
-<path d="M16 60Q38 31 61 14Q46 36 48 59Q32 53 16 60Z" fill="#55E6C3"/>
-<path d="M54 60Q52 43 62 25L82 62Q69 55 54 60Z" fill="#F0FBF9"/>
-<path d="M12 71C21 70 25 65 35 65C43 65 45 76 50 76C55 76 57 66 65 66C75 66 79 71 88 71" stroke="#55E6C3" stroke-width="5.4" stroke-linecap="round" fill="none"/>
+<path d="M16 60C20 54 21 47 27.5 44.5C29 38 34 33.5 40 32C43 24.5 53 23 61 14Q46 36 48 59Q32 53 16 60Z" fill="#55E6C3"/>
+<path d="M54 60Q52 43 62 25C65 31 70 32 71 39C76 41.5 78 46 77.5 51C81 54 80.5 58 82 62Q69 55 54 60Z" fill="#F0FBF9"/>
+<path d="M12 73C17 73 19 68 23 70S28 79 32 73S37 57 42 71S47 89 52 75C55 66 57 67 60 72S65 77 69 71S74 70 77 73S83 71 88 72" stroke="#55E6C3" stroke-width="4.5" stroke-linecap="round" fill="none"/>
 </g><rect x="1" y="1" rx="23" width="98" height="98" fill="none" stroke="#3A6170"/></g>
 <circle cx="945" cy="49" r="14" fill="#FFB66B" opacity=".18"/><circle cx="945" cy="49" r="7" fill="#FFB66B"/>
 <g font-family="Arial, Helvetica, sans-serif">
