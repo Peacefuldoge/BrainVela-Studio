@@ -1,4 +1,10 @@
+![BrainVela Studio — Read the signal. Trace the evidence.](docs/brand/banner.svg)
+
 # BrainVela Studio · 神经信号分析工作台
+
+**读懂脑电，追溯证据。** 在本地工作台查看波形、检查信号质量、比较分析结果。
+
+[Core](https://github.com/Peacefuldoge/BrainVela-Core) · **Studio** · [Knowledge](https://github.com/Peacefuldoge/BrainVela-Knowledge) · [视觉规范与下载](https://github.com/Peacefuldoge/BrainVela-Core/blob/agent_dev/docs/brand/README.md)
 
 **v0.5.2** 修复了助手、目录搜索、质控弹窗和表单按钮的对齐问题，优化了窄屏下的变换分组、图表选择和批处理布局。
 

@@ -618,6 +618,8 @@ def test_studio_brand(page, server):
 
     expect(page).to_have_title("BrainVela Studio")
     expect(page.locator(".e-brand")).to_contain_text("BrainVela Studio")
+    expect(page.locator(".e-logo img")).to_have_attribute("src", "/public/brainvela.svg")
+    assert page.locator(".e-logo img").evaluate("img => img.complete && img.naturalWidth > 0")
     response = page.request.get(server[0] + "/favicon")
     assert response.ok and b"BrainVela Studio" in response.body()
 

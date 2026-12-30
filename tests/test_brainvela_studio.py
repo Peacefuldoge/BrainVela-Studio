@@ -50,6 +50,7 @@ def test_default_brand_keeps_custom_studio_settings(tmp_path):
     assert ui.name == "BrainVela Studio"
     assert ui.logo_file_url == "/public/brainvela.svg"
     assert b"BrainVela Studio" in (tmp_path / "favicon.svg").read_bytes()
+    assert (tmp_path / "favicon.svg").read_bytes() == (tmp_path / "brainvela.svg").read_bytes()
     ui.name = "My Lab"
     ui.logo_file_url = "/public/my-logo.svg"
     (tmp_path / "favicon.svg").write_bytes(b"lab")

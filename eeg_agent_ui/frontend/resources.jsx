@@ -263,9 +263,10 @@ function Welcome({ c }) {
   return (
     <div className="e-welcome">
       <div className="e-welcome-icon">
-        <Activity size={34} />
+        <img src="/public/brainvela.svg" width="61" height="61" alt="" />
       </div>
       <h1>选择一条 EEG 记录</h1>
+      <strong>读懂脑电，追溯证据。</strong>
       <p>导入连续信号进行预处理，或打开已分窗的 NPZ 查看波形、功率谱与连接。</p>
       <div className="e-row">
         <Button kind="primary" icon={Upload} onClick={c.useUpload}>

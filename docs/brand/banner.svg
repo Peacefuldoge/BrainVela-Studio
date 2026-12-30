@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 312" width="1280" height="312" role="img">
+<title>BrainVela Studio — Read the signal. Trace the evidence.</title>
+<defs>
+<linearGradient id="bg" x2="1" y2=".32"><stop stop-color="#071D30"/><stop offset="1" stop-color="#0A3446"/></linearGradient>
+<linearGradient id="lines"><stop stop-color="#81D5FF" stop-opacity="0"/><stop offset=".44" stop-color="#81D5FF"/><stop offset=".88" stop-color="#7DDFFF"/><stop offset="1" stop-color="#55E6C3"/></linearGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#7DA9B3" opacity=".25"/></pattern>
+</defs>
+<rect width="1280" height="312" rx="24" fill="url(#bg)"/>
+<rect x="650" y="12" width="615" height="288" fill="url(#dots)"/>
+<g fill="none" stroke="#77ACBC" opacity=".32"><circle cx="945" cy="159" r="121"/><circle cx="945" cy="159" r="94" stroke-dasharray="2 8"/><path d="M945 18V294M710 159H1250" stroke-dasharray="3 6"/></g>
+<g fill="none" stroke="url(#lines)" stroke-width="1.8">
+<path d="M600 194 C715 158 757 310 854 161 S974 -68 1075 135 S1220 284 1320 70" opacity="0.82"/>
+<path d="M600 195 C715 161 757 304 854 163 S974 -55 1075 138 S1220 273 1320 72" opacity="0.77"/>
+<path d="M600 195 C715 164 757 298 854 164 S974 -43 1075 140 S1220 262 1320 73" opacity="0.71"/>
+<path d="M600 196 C715 166 757 292 854 166 S974 -30 1075 143 S1220 251 1320 75" opacity="0.67"/>
+<path d="M600 197 C715 169 757 286 854 167 S974 -18 1075 145 S1220 240 1320 77" opacity="0.62"/>
+<path d="M600 197 C715 172 757 280 854 169 S974 -5 1075 148 S1220 229 1320 79" opacity="0.58"/>
+<path d="M600 198 C715 175 757 274 854 170 S974 7 1075 150 S1220 218 1320 80" opacity="0.54"/>
+<path d="M600 198 C715 178 757 268 854 172 S974 20 1075 153 S1220 207 1320 82" opacity="0.51"/>
+<path d="M600 199 C715 181 757 263 854 174 S974 32 1075 155 S1220 197 1320 84" opacity="0.47"/>
+<path d="M600 200 C715 183 757 257 854 175 S974 45 1075 158 S1220 186 1320 85" opacity="0.44"/>
+<path d="M600 200 C715 186 757 251 854 177 S974 57 1075 160 S1220 175 1320 87" opacity="0.41"/>
+<path d="M600 201 C715 189 757 245 854 178 S974 70 1075 163 S1220 164 1320 89" opacity="0.39"/>
+<path d="M600 202 C715 192 757 239 854 180 S974 82 1075 165 S1220 153 1320 91" opacity="0.37"/>
+<path d="M600 202 C715 195 757 233 854 181 S974 95 1075 168 S1220 142 1320 92" opacity="0.35"/>
+<path d="M600 203 C715 197 757 227 854 183 S974 107 1075 170 S1220 131 1320 94" opacity="0.33"/>
+<path d="M600 203 C715 200 757 221 854 184 S974 120 1075 173 S1220 120 1320 96" opacity="0.31"/>
+<path d="M600 204 C715 203 757 215 854 186 S974 132 1075 175 S1220 109 1320 98" opacity="0.29"/>
+<path d="M600 205 C715 206 757 209 854 188 S974 145 1075 178 S1220 98 1320 99" opacity="0.28"/>
+<path d="M600 205 C715 209 757 203 854 189 S974 157 1075 180 S1220 87 1320 101" opacity="0.27"/>
+<path d="M600 206 C715 211 757 197 854 191 S974 170 1075 183 S1220 76 1320 103" opacity="0.26"/>
+<path d="M600 207 C715 214 757 191 854 192 S974 182 1075 185 S1220 65 1320 104" opacity="0.25"/>
+<path d="M600 207 C715 217 757 185 854 194 S974 195 1075 188 S1220 54 1320 106" opacity="0.24"/>
+<path d="M600 208 C715 220 757 179 854 195 S974 207 1075 190 S1220 43 1320 108" opacity="0.24"/>
+<path d="M600 208 C715 223 757 173 854 197 S974 220 1075 193 S1220 32 1320 110" opacity="0.23"/>
+<path d="M600 209 C715 226 757 168 854 199 S974 232 1075 195 S1220 22 1320 111" opacity="0.23"/>
+<path d="M600 210 C715 228 757 162 854 200 S974 245 1075 198 S1220 11 1320 113" opacity="0.23"/>
+<path d="M600 210 C715 231 757 156 854 202 S974 257 1075 200 S1220 0 1320 115" opacity="0.22"/>
+<path d="M600 211 C715 234 757 150 854 203 S974 270 1075 203 S1220 -11 1320 116" opacity="0.22"/>
+<path d="M600 212 C715 237 757 144 854 205 S974 282 1075 205 S1220 -22 1320 118" opacity="0.22"/>
+<path d="M600 212 C715 240 757 138 854 206 S974 295 1075 208 S1220 -33 1320 120" opacity="0.22"/>
+<path d="M600 213 C715 242 757 132 854 208 S974 307 1075 210 S1220 -44 1320 122" opacity="0.22"/>
+<path d="M600 213 C715 245 757 126 854 209 S974 320 1075 213 S1220 -55 1320 123" opacity="0.22"/>
+<path d="M600 214 C715 248 757 120 854 211 S974 332 1075 215 S1220 -66 1320 125" opacity="0.22"/>
+</g>
+<circle cx="945" cy="49" r="14" fill="#FFB66B" opacity=".18"/><circle cx="945" cy="49" r="7" fill="#FFB66B"/>
+<g transform="translate(61 79) scale(1.39)"><rect width="100" height="100" rx="24" fill="#09283B"/>
+<path d="M14 62Q39 30 64 12Q48 36 49 60Q33 55 14 62Z" fill="#55E6C3"/>
+<path d="M55 62Q53 43 64 24L86 67Q71 60 55 62Z" fill="#F0FBF9"/>
+<circle cx="29" cy="27" r="6" fill="#FFB66B"/>
+<path d="M13 73Q25 72 32 68C39 64 40 66 45 75S52 85 58 76S67 70 74 73Q80 76 87 74" stroke="#55E6C3" stroke-width="5.6" stroke-linecap="round" fill="none"/><rect x="1" y="1" rx="23" width="98" height="98" fill="none" stroke="#3A6170"/></g>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="234" y="94" font-size="20" font-weight="700" letter-spacing="5" fill="#81D5FF">STUDIO</text>
+<text x="230" y="182" font-size="92" font-weight="700" letter-spacing="-5" fill="#EFFCF9">Brain<tspan fill="#55E6C3">Vela</tspan></text>
+<text x="234" y="237" font-size="27" fill="#C0D9E3">Read the signal. Trace the evidence.</text>
+</g>
+</svg>

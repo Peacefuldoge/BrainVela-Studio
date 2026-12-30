@@ -309,9 +309,7 @@
 .eeg-app .e-welcome-icon {
   display: grid;
   place-items: center;
-  background: var(--sea);
-  color: var(--paper);
-  border-radius: 9px;
+  background: transparent;
   height: 31px;
   width: 31px;
   flex: none;

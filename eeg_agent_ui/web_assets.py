@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import uuid
@@ -14,8 +15,15 @@ def brand_studio(ui, public_dir):
     folder.mkdir(parents=True, exist_ok=True)
     logo = Path(__file__).with_name("brainvela.svg").read_bytes()
     (folder / "brainvela.svg").write_bytes(logo)
-    if not any(folder.glob("favicon.*")):
-        (folder / "favicon.svg").write_bytes(logo)
+    favicon = folder / "favicon.svg"
+    # Upgrade the bundled 0.5.x icon only. Labs may supply their own artwork.
+    old_digest = "c278f45533c82fd1682d14ca01d062872a0c549546627db3c5a8924a4073cfb5"
+    icons = list(folder.glob("favicon.*"))
+    if not icons or (
+        icons == [favicon] and favicon.is_file() and not favicon.is_symlink()
+        and hashlib.sha256(favicon.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == old_digest
+    ):
+        favicon.write_bytes(logo)
     if ui.name in ("Assistant", "Chainlit", "EEG-Agent", ""):
         ui.name = "BrainVela Studio"
     if not ui.logo_file_url:
