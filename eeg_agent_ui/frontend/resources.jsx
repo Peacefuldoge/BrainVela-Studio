@@ -385,7 +385,7 @@ function Browse({ c }) {
       </small>
       {dir.items.some((x) => /\.tar\.gz$/i.test(x.name)) && <small>{lemonImportHint}</small>}
       {dir.items.some((x) => /\.raw$/i.test(x.name)) && <small>{egiImportHint}</small>}
-      <div className="e-row">
+      <div className="e-directory-search">
         <Button icon={ArrowLeft} disabled={!dir.parent} onClick={() => read(dir.parent)}>
           上一级
         </Button>

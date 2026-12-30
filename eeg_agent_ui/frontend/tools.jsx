@@ -49,7 +49,7 @@ function Gallery({ c }) {
         报告中的连接图来自文件自带的 FC 或 Core 回算的 Pearson
         相关。其他连接方法请在「特征」中计算并查看相应矩阵。
       </Note>
-      <div className="e-row spread">
+      <div className="e-control-row e-limited-action">
         <Field label="最多抽取窗口数" type="number" min="1" max="128" value={windows} onChange={setWindows} />
         <Button
           kind="primary"
@@ -221,7 +221,7 @@ function Features({ c }) {
         {custom && (
           <>
             {bands.map((row, i) => (
-              <div className="e-row" key={i}>
+              <div className="e-control-row e-band-fields" key={i}>
                 {row.map((v, j) => (
                   <Field
                     key={j}
@@ -249,7 +249,7 @@ function Features({ c }) {
         )}
       </Panel>
       <Panel title="跨窗频谱统计">
-        <div className="e-row">
+        <div className="e-control-row e-spectrum-actions">
           <Field label="频谱抽窗上限" type="number" value={spec} onChange={setSpec} />
           <Button icon={Activity} onClick={() => c.run("analyze_spectrum", { max_windows: spec })}>
             计算频谱
@@ -277,7 +277,7 @@ function Compare({ c }) {
         ))}
       </div>
       {files.length < 2 && (
-        <div className="e-row">
+        <div className="e-row e-compare-demos">
           <small>可先把两份合成示例加入当前项目。</small>
           <Button
             onClick={async () => {
@@ -297,7 +297,7 @@ function Compare({ c }) {
           </Button>
         </div>
       )}
-      <div className="e-row spread">
+      <div className="e-control-row e-limited-action">
         <Field label="每份抽窗上限" type="number" value={limit} onChange={setLimit} />
         <Button
           kind="primary"

@@ -248,7 +248,7 @@ function Knowledge({ c }) {
         onChange={(e) => setQ(e.target.value)}
         placeholder="例如，配对质控显示不可比较是什么意思？"
       />
-      <div className="e-row">
+      <div className="e-prompts">
         {["预处理默认窗长和步长是多少秒？", "配对质控显示不可比较是什么意思", "Vinck 的 wPLI 文章"].map((x) => (
           <Button kind="small" key={x} onClick={() => setQ(x)}>
             {x}
@@ -362,7 +362,7 @@ function LocalModels({ c }) {
     models.includes(s.model) ? models : [[s.model, s.model + (missing ? "（不可用）" : "")], ...models];
   return (
     <div className="e-stack">
-      <div className="e-row">
+      <div className="e-control-row">
         <SelectField label="本地模型" value={cloud ? "" : s.model}
           options={local} disabled={!!c.busy || !models.length}
           onChange={(model) => model && c.act("settings", { model })} />
@@ -405,7 +405,7 @@ function Assistant({ c }) {
         <small>{s.provider === "deepseek" ? "云端 · " : ""}{s.model}</small>
       </div>
       <LocalModels c={c} />
-      <div className="e-row">
+      <div className="e-mode-fields">
         <SelectField
           label="模式"
           value={s.mode}

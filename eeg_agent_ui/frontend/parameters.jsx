@@ -318,7 +318,7 @@ function Batch({ c }) {
       >
         <Field label="数据根目录内的路径" value={c.folder} onChange={c.setFolder} />
         <small className="e-path">数据根目录 · {c.state.data_root}</small>
-        <div className="e-row">
+        <div className="e-control-row e-batch-limits">
           <Field
             type="number"
             label="最多处理文件数"

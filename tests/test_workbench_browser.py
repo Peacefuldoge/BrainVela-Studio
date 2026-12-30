@@ -1171,3 +1171,47 @@ def test_local_model_selection(page):
     expect(models.locator("option")).to_have_count(2)
     models.select_option("stub")
     idle(page)
+
+
+@pytest.mark.parametrize("width", [1440, 390, 320])
+def test_workbench_control_and_dialog_alignment(page, width):
+    """Measure actual controls, not their taller labels, at desktop and phone sizes."""
+    from playwright.sync_api import expect
+
+    def aligned(left, right):
+        a, b = left.bounding_box(), right.bounding_box()
+        assert a and b
+        assert abs(a["y"] - b["y"]) <= 1 and abs(a["height"] - b["height"]) <= 1
+        assert a["x"] + a["width"] <= b["x"] < width
+        assert b["x"] + b["width"] <= width
+
+    def dialog_edges():
+        head, body = page.locator(".e-dialog-head h2"), page.locator(".e-dialog-body > :first-child")
+        expect(body).to_be_visible()
+        assert abs(head.bounding_box()["x"] - body.bounding_box()["x"]) <= 1
+        assert page.locator(".e-dialog-body").evaluate("el => el.scrollWidth <= el.clientWidth")
+        page.keyboard.press("Escape")
+
+    idle(page)
+    btn(page, "浏览目录").click()
+    search = page.get_by_label("搜索目录", exact=True)
+    expect(search).to_be_visible()
+    page.set_viewport_size({"width": width, "height": 780})
+    aligned(search, btn(page, "搜索"))
+    dialog_edges()
+    btn(page, "助手").click()
+    models = page.get_by_label("本地模型", exact=True)
+    expect(models).to_be_visible()
+    aligned(models, btn(page, "刷新模型"))
+    dialog_edges()
+    btn(page, "知识库").click()
+    dialog_edges()
+    btn(page, "记录对比").click()
+    field = page.get_by_label("每份抽窗上限", exact=True)
+    action = page.locator(".e-limited-action button")
+    expect(field).to_be_visible()
+    if width > 405:
+        aligned(field, action)
+    else:
+        a, b = field.bounding_box(), action.bounding_box()
+        assert abs(a["width"] - b["width"]) <= 1 and a["y"] + a["height"] <= b["y"]

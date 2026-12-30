@@ -1,6 +1,8 @@
 # BrainVela Studio · 神经信号分析工作台
 
-## 本地模型与 DeepSeek API（v0.5.1）
+**v0.5.2** 修复了助手、目录搜索、质控弹窗和表单按钮的对齐问题，优化了窄屏下的变换分组、图表选择和批处理布局。
+
+## 本地模型与 DeepSeek API
 
 打开 **助手**，工作台会从当前本机 OpenAI 兼容服务的 `/models` 接口读取已加载模型。默认地址为 `http://127.0.0.1:8000/v1`。启动模型后点 **刷新模型**。若旧对话标为不可用，请在 **本地模型** 中选择服务实际返回的名称。切换按对话保存，保留记录与历史，不会下载或启动模型。
 
@@ -48,7 +50,7 @@ python -m pip install -e "../BrainVela-Core[agent,connectivity]" -e ".[all]" -e 
 ```
 
 - 仅使用本地分析可省略 RAG 安装项，启动时省略 `--local-rag`。已安装的命令行入口为 `brainvela-studio`，也可运行 `python -m brainvela_studio`。两者使用当前环境中安装的 Core。
-- Studio、Core 配套版本为 v0.5.1，Knowledge 继续使用 v0.5.0。分析助手支持在流式回复与历史消息中显示 Markdown 标题、列表、表格和代码块。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
+- Studio v0.5.2 配套 Core v0.5.1，Knowledge 继续使用 v0.5.0。分析助手支持在流式回复与历史消息中显示 Markdown 标题、列表、表格和代码块。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
 - 依赖与脚本由 [pyproject.toml](pyproject.toml) 管理。无需额外启动前端构建服务。Chainlit 启动时会把组件和样式组装到当前应用根目录的 `public/elements/EEGWorkspace.jsx`，请编辑 [组件源码](eeg_agent_ui/frontend/)。
 
 ## 从 EEG-Agent UI 迁移
@@ -61,7 +63,7 @@ python -m pip install -e "../BrainVela-Core[agent,connectivity]" -e ".[all]" -e 
 | 交互终端 | `brainvela-chat` | `eeg-agent-chat`、`python -m eeg_agent_ui` |
 | 任务执行 | `brainvela-run` | `eeg-agent-run` |
 
-建议为 v0.5.1 使用新虚拟环境，避免两个发行包写入同一组兼容模块。原有工作树可以保留旧目录名。启动脚本优先使用相邻的 `BrainVela-Core` 和 `BrainVela-Knowledge`，其次查找 `EEG-Agent-Core` 和 `EEG-Agent-RAG`。保留现有会话、审批记录和结果时，将数据和输出变量指向原来的绝对路径。启动器保留自定义 Chainlit 标题和站点图标。
+建议为 v0.5.2 使用新虚拟环境，避免两个发行包写入同一组兼容模块。原有工作树可以保留旧目录名。启动脚本优先使用相邻的 `BrainVela-Core` 和 `BrainVela-Knowledge`，其次查找 `EEG-Agent-Core` 和 `EEG-Agent-RAG`。保留现有会话、审批记录和结果时，将数据和输出变量指向原来的绝对路径。启动器保留自定义 Chainlit 标题和站点图标。
 
 ## 数据和服务配置
 
