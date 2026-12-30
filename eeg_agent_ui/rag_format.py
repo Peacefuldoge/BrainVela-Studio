@@ -1,4 +1,4 @@
-"""Shared RAG formatting and session-wiring helpers for EEG-Agent UI."""
+"""Shared RAG formatting and session-wiring helpers for BrainVela Studio."""
 from __future__ import annotations
 
 import inspect
@@ -6,10 +6,19 @@ import os
 from typing import Any
 
 
+def setting(name: str, default: str = "") -> str:
+    """Prefer explicit BrainVela settings, including an intentionally empty value."""
+    return os.getenv("BRAINVELA_" + name, os.getenv("EEG_" + name, default))
+
+
 def get_rag_env() -> tuple[str, str]:
     """Return (rag_base_url, rag_api_key) from standard env vars with fallbacks."""
-    base_url = (os.getenv("EEG_RAG_BASE_URL") or os.getenv("RAG_BASE_URL") or "").strip()
-    api_key = (os.getenv("EEG_RAG_API_KEY") or os.getenv("RAG_API_KEY") or "").strip()
+    base_url = os.getenv(
+        "BRAINVELA_RAG_BASE_URL", os.getenv("EEG_RAG_BASE_URL") or os.getenv("RAG_BASE_URL") or ""
+    ).strip()
+    api_key = os.getenv(
+        "BRAINVELA_RAG_API_KEY", os.getenv("EEG_RAG_API_KEY") or os.getenv("RAG_API_KEY") or ""
+    ).strip()
     return base_url, api_key
 
 

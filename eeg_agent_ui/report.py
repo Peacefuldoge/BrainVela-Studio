@@ -5,7 +5,7 @@ from html import escape
 
 HEAD = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EEG 研究报告</title>
+<title>BrainVela Studio · EEG 研究报告</title>
 <style>
 body{font:15px/1.65 system-ui,sans-serif;color:#14324b;background:#f6f9fc;max-width:1040px;
 margin:36px auto;padding:0 18px;overflow-wrap:anywhere}
@@ -20,7 +20,7 @@ summary{cursor:pointer;font-weight:600}details{margin:14px 0}
 aside{background:#fef6dc;padding:8px 12px}article{border-left:3px solid #1b8f82;padding-left:12px}
 @media print{body{background:white}section{padding:0;border:0}img,table,article{break-inside:avoid}}
 </style></head><body>
-<h1>EEG 研究报告</h1>
+<h1>BrainVela Studio · EEG 研究报告</h1>
 <p>结果用于描述和科研复核。图表可能仅覆盖抽样窗口。请核对单位、来源、通道及分析参数。</p>
 <aside>报告可能包含本地路径与记录标识。共享前请先复核并脱敏。</aside>"""
 

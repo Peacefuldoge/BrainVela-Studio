@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>BrainVela Studio</title>
+  <rect width="40" height="40" rx="10" fill="#00766d"/>
+  <path d="M21 5 8 22h12z" fill="#fff"/>
+  <path d="m23 9 9 13H22z" fill="#8fe1cf"/>
+  <path d="M5 27h7l3-3 4 8 4-6 3 2h8" stroke="#fff" fill="none"
+        stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

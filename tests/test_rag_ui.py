@@ -1,4 +1,4 @@
-"""Unit tests for EEG-Agent-UI RAG formatting, CLI routing, and version alignment."""
+"""Unit tests for BrainVela Studio RAG formatting, CLI routing, and version alignment."""
 from __future__ import annotations
 
 import builtins

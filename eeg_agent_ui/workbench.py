@@ -605,7 +605,7 @@ class Workbench:
             )
         elif op == "rag_health":
             if not s.rag_enabled:
-                raise ValueError("知识库未配置，请设置 EEG_RAG_BASE_URL 后重启")
+                raise ValueError("知识库未配置，请设置 BRAINVELA_RAG_BASE_URL 后重启")
             return {"health": s.rag_client.health()}
         else:
             raise ValueError("不支持的工作台操作")

@@ -1,4 +1,4 @@
-"""Centralized compatibility boundary between optional UI and EEG-Agent Core.
+"""Centralized compatibility boundary between optional UI and BrainVela Core.
 
 UI may be upgraded independently as long as the installed core is compatible.
 """
@@ -11,11 +11,11 @@ def check_core():
         from eeg_agent import STRATEGIES, SUPPORTED_RAW, EEGSession
         from eeg_agent import __version__ as core_version
     except ImportError as exc:
-        raise RuntimeError("Missing EEG-Agent Core: install eeg-agent-core[agent] first.") from exc
+        raise RuntimeError("Missing BrainVela Core: install brainvela-core[agent] first.") from exc
     major_minor = tuple(int(x) for x in core_version.split(".")[:2])
-    if major_minor != (0, 4):
+    if major_minor not in {(0, 4), (0, 5)}:
         raise RuntimeError(
-            f"EEG-Agent UI 0.4.x requires EEG-Agent Core >=0.4.0,<0.5; found {core_version}"
+            f"BrainVela Studio 0.5.x requires BrainVela Core 0.5.x or a compatible EEG-Agent Core 0.4.x; found {core_version}"
         )
     return EEGSession, STRATEGIES, SUPPORTED_RAW
 
@@ -31,7 +31,7 @@ def check_web_core():
     try:
         from eeg_agent_ui.message_markup import markup  # noqa: F401
     except ImportError as exc:
-        raise RuntimeError("工作台缺少 Markdown 依赖，请重新安装 eeg-agent-ui[web]。") from exc
+        raise RuntimeError("工作台缺少 Markdown 依赖，请重新安装 brainvela-studio[web]。") from exc
     try:
         from inspect import signature
 
@@ -71,5 +71,5 @@ def check_web_core():
             raise AttributeError("incomplete workbench API")
     except (ImportError, AttributeError) as exc:
         raise RuntimeError(
-            "当前 EEG-Agent Core 缺少工作台接口，请在同一环境安装配套的 EEG-Agent-Core 工作区版本。"
+            "当前 BrainVela Core 缺少工作台接口，请在同一环境安装配套的 BrainVela-Core 工作区版本。"
         ) from exc

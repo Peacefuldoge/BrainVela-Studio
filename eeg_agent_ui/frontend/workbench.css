@@ -273,6 +273,15 @@
   width: 31px;
   flex: none;
 }
+.eeg-app .e-brand-studio {
+  color: var(--sea);
+  font-weight: 550;
+}
+@media (max-width: 700px) {
+  .eeg-app .e-brand-studio {
+    display: none;
+  }
+}
 .eeg-app .e-brand .e-btn {
   margin-left: -6px;
 }

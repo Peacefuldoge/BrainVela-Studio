@@ -1,5 +1,7 @@
 # EEG-Agent UI 0.4.0
 
+> Historical release notes. For BrainVela Studio v0.5.0, see the [current setup and migration guide](README.md).
+
 This is an **optional** interface that requires `eeg-agent-core[agent]>=0.4,<0.5`.
 Core can be installed and used without it. Web UI and interactive CLI remain in **one UI project**.
 

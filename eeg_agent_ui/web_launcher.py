@@ -23,7 +23,12 @@ def options(argv):
 def with_service(service):
     """Use a temporary index for this invocation only."""
     with service() as (url, key):
-        settings = {"EEG_RAG_BASE_URL": url, "EEG_RAG_API_KEY": key}
+        settings = {
+            "BRAINVELA_RAG_BASE_URL": url,
+            "BRAINVELA_RAG_API_KEY": key,
+            "EEG_RAG_BASE_URL": url,
+            "EEG_RAG_API_KEY": key,
+        }
         before = {name: os.getenv(name) for name in settings}
         os.environ.update(settings)
         try:
@@ -44,13 +49,18 @@ def main(argv=None):
     try:
         from chainlit.cli import cli
     except ImportError as exc:
-        raise SystemExit("请先安装 eeg-agent-ui[web]。") from exc
+        raise SystemExit("请先安装 brainvela-studio[web]。") from exc
     service = nullcontext()
     if local:
         try:
-            from eeg_agent_rag.workbench import local_workbench_service
+            try:
+                from brainvela_knowledge.workbench import local_workbench_service
+            except ModuleNotFoundError as exc:
+                if exc.name != "brainvela_knowledge":
+                    raise
+                from eeg_agent_rag.workbench import local_workbench_service
         except ImportError as exc:
-            raise SystemExit("使用 --local-rag 需要配套的 EEG-Agent-RAG 工作区版本。") from exc
+            raise SystemExit("使用 --local-rag 需要配套的 BrainVela-Knowledge 工作区版本。") from exc
         service = with_service(local_workbench_service)
     with service:
         app = Path(__file__).with_name("web_app.py")

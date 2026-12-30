@@ -8,6 +8,20 @@ import uuid
 from pathlib import Path
 
 
+def brand_studio(ui, public_dir):
+    """Brand this Chainlit process without editing the user's configuration."""
+    folder = Path(public_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    logo = Path(__file__).with_name("brainvela.svg").read_bytes()
+    (folder / "brainvela.svg").write_bytes(logo)
+    if not any(folder.glob("favicon.*")):
+        (folder / "favicon.svg").write_bytes(logo)
+    if ui.name in ("Assistant", "Chainlit", "EEG-Agent", ""):
+        ui.name = "BrainVela Studio"
+    if not ui.logo_file_url:
+        ui.logo_file_url = "/public/brainvela.svg"
+
+
 def publish(public_dir):
     source = Path(__file__).parent
     folder = source / "frontend"

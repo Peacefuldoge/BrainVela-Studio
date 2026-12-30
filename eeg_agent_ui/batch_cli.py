@@ -6,26 +6,25 @@ resume from terminal/web later. No separate non-HITL execution engine.
 from __future__ import annotations
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from .compat import EEGSession, STRATEGIES,check_core
-from .rag_format import extract_trace_citations,get_rag_env,session_rag_kwargs
+from .rag_format import extract_trace_citations,get_rag_env,session_rag_kwargs,setting
 
 
 def main(argv=None):
     check_core()
-    p=argparse.ArgumentParser(description='Run or resume a durable EEG-Agent task')
+    p=argparse.ArgumentParser(description='Run or resume a durable BrainVela Studio task')
     p.add_argument('--strategy',choices=STRATEGIES,default='plan-execute')
     p.add_argument('--task',help='EEG analysis task in natural language')
     p.add_argument('--input',type=Path,help='Input EEG file')
-    p.add_argument('--data-root',type=Path,required=True)
-    p.add_argument('--output-root',type=Path,default=Path('./agent_runs'))
+    p.add_argument('--data-root',type=Path,default=setting('DATA_ROOT') or None,required=not setting('DATA_ROOT'))
+    p.add_argument('--output-root',type=Path,default=Path(setting('OUTPUT_ROOT', './agent_runs')))
     rag_env_url,rag_env_key=get_rag_env()
-    p.add_argument('--model',default=os.getenv('EEG_LLM_MODEL','qwen3-8b'))
-    p.add_argument('--base-url',default=os.getenv('EEG_LLM_BASE_URL','http://127.0.0.1:8000/v1'))
-    p.add_argument('--rag-url',default=rag_env_url,help='EEG-Agent-RAG service base URL')
-    p.add_argument('--rag-api-key',default=rag_env_key,help='EEG-Agent-RAG API key')
+    p.add_argument('--model',default=setting('LLM_MODEL','qwen3-8b'))
+    p.add_argument('--base-url',default=setting('LLM_BASE_URL','http://127.0.0.1:8000/v1'))
+    p.add_argument('--rag-url',default=rag_env_url,help='BrainVela Knowledge service base URL')
+    p.add_argument('--rag-api-key',default=rag_env_key,help='BrainVela Knowledge API key')
     p.add_argument('--session-id',help='Restore a previous Core session')
     p.add_argument('--thread-id',help='Resume an existing unfinished Core thread')
     approval=p.add_mutually_exclusive_group()

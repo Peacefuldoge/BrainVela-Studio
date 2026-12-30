@@ -388,7 +388,7 @@ export default function EEGWorkspace() {
         }}
         onClick={() => switchMode(false)}
       >
-        返回 EEG 工作台
+        返回 BrainVela 工作台
       </button>
     );
   const ctx = {
@@ -486,9 +486,9 @@ export default function EEGWorkspace() {
             onClick={() => setOpen(!open)}
           />
           <span className="e-logo">
-            <Activity size={21} />
+            <img alt="" width="31" height="31" src="/public/brainvela.svg" />
           </span>
-          <b>EEG-Agent</b>
+          <b>BrainVela<span className="e-brand-studio"> Studio</span></b>
         </div>
         <div className="e-row e-crumb">
           <span>工作台</span>

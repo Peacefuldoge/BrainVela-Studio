@@ -29,7 +29,8 @@ def server(tmp_path_factory, model_url):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = {
-        **os.environ,
+        # Keep local BrainVela data roots and service credentials out of synthetic tests.
+        **{key: value for key, value in os.environ.items() if not key.startswith("BRAINVELA_")},
         "EEG_DATA_ROOT": str(data),
         "EEG_OUTPUT_ROOT": str(root / "analysis"),
         "CHAINLIT_APP_ROOT": str(root),
@@ -50,7 +51,7 @@ def server(tmp_path_factory, model_url):
         # Exercise checkout and installed launcher independently. A real
         # Windows session must not depend on a preconfigured Agg backend.
         env.pop("MPLBACKEND", None)
-        launcher = ["-m", "eeg_agent_ui.web_launcher"]
+        launcher = ["-m", "brainvela_studio.web_launcher"]
         if os.getenv("EEG_TEST_CHECKOUT") == "1":
             launcher = [str(app.parents[1] / "start_workbench.py")]
             env.pop("PYTHONPATH", None)
@@ -604,6 +605,15 @@ def model_url():
             worker.join(timeout=5)
 
 
+def test_studio_brand(page, server):
+    from playwright.sync_api import expect
+
+    expect(page).to_have_title("BrainVela Studio")
+    expect(page.locator(".e-brand")).to_contain_text("BrainVela Studio")
+    response = page.request.get(server[0] + "/favicon")
+    assert response.ok and b"BrainVela Studio" in response.body()
+
+
 def test_assistant_markdown_survives_reload(page):
     from playwright.sync_api import expect
 
@@ -779,7 +789,7 @@ def test_qc_settings_and_native_status(page):
     expect(
         page.get_by_text("Session", exact=False).filter(has_text="synthetic_TDBRAIN.npz").last
     ).to_be_visible()
-    btn(page, "返回 EEG 工作台").click()
+    btn(page, "返回 BrainVela 工作台").click()
     expect(page.get_by_test_id("active-source")).to_have_text("synthetic_TDBRAIN.npz")
     idle(page)
 

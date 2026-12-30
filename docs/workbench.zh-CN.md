@@ -1,4 +1,4 @@
-# EEG 工作台操作与架构手册
+# BrainVela Studio 工作台操作与架构手册
 
 [启动与配置](../README.md) · [重构前评审](architecture-and-ui-roadmap.zh-CN.md) · [实施清单](superpowers/plans/2026-12-29-eeg-workbench.md) · [联调验收记录](workbench-verification.zh-CN.md)
 
@@ -27,7 +27,7 @@
 | 右上助手和知识库 | 普通对话、Agent、解释此图、查方法依据、检索及关联引用 | `EEGSession`、LangGraph 和可选 `RAGClient`。发送解释请求前可编辑包含数值的草稿 |
 | 结果与任务 | 查看直接操作和 Agent 步骤、修改待批参数、拒绝、从检查点恢复 | UI 的结果与作业索引、Core 的会话与检查点。直接操作按项目汇总，Agent 运行按当前对话显示 |
 
-在窄屏用左上角按钮展开资源抽屉。可以用 Tab 或 Shift+Tab 移动焦点，用 Enter 触发按钮。Esc 关闭对话框、抽屉或大图。连续信号切换片段时恢复 1 倍时间范围，以免最后的短片段无法显示。原生聊天还能使用 `/status`、`/runs`、`/resume` 等命令，点 **返回 EEG 工作台** 后同步最新记录和任务。
+在窄屏用左上角按钮展开资源抽屉。可以用 Tab 或 Shift+Tab 移动焦点，用 Enter 触发按钮。Esc 关闭对话框、抽屉或大图。连续信号切换片段时恢复 1 倍时间范围，以免最后的短片段无法显示。原生聊天还能使用 `/status`、`/runs`、`/resume` 等命令，点 **返回 BrainVela 工作台** 后同步最新记录和任务。
 
 ## 输入与读数
 

@@ -1,26 +1,25 @@
 """Optional interactive terminal client. All analysis logic belongs to Core."""
 from __future__ import annotations
 import argparse
-import os
 from pathlib import Path
 from .compat import EEGSession,STRATEGIES,check_core
-from .rag_format import format_rag_result,format_trace_citations,get_rag_env,session_rag_kwargs
+from .rag_format import format_rag_result,format_trace_citations,get_rag_env,session_rag_kwargs,setting
 
 
 def main(argv=None):
     check_core()
-    parser=argparse.ArgumentParser(description='EEG Agent terminal chat (LangGraph/vLLM)')
-    parser.add_argument('--data-root',type=Path,default=Path('examples/demo_npz'))
-    parser.add_argument('--output-root',type=Path,default=Path('agent_runs'))
+    parser=argparse.ArgumentParser(description='BrainVela Studio terminal chat (LangGraph/vLLM)')
+    parser.add_argument('--data-root',type=Path,default=Path(setting('DATA_ROOT', 'examples/demo_npz')))
+    parser.add_argument('--output-root',type=Path,default=Path(setting('OUTPUT_ROOT', 'agent_runs')))
     parser.add_argument('--input',type=Path)
     parser.add_argument('--session-id',help='Restore a previous persistent Core session')
     parser.add_argument('--strategy',choices=STRATEGIES,default='react')
     parser.add_argument('--mode',choices=('chat','agent'),default='chat')
     rag_env_url,rag_env_key=get_rag_env()
-    parser.add_argument('--model',default=os.getenv('EEG_LLM_MODEL','qwen3-8b'))
-    parser.add_argument('--base-url',default=os.getenv('EEG_LLM_BASE_URL','http://127.0.0.1:8000/v1'))
-    parser.add_argument('--rag-url',default=rag_env_url,help='EEG-Agent-RAG service base URL')
-    parser.add_argument('--rag-api-key',default=rag_env_key,help='EEG-Agent-RAG API key')
+    parser.add_argument('--model',default=setting('LLM_MODEL','qwen3-8b'))
+    parser.add_argument('--base-url',default=setting('LLM_BASE_URL','http://127.0.0.1:8000/v1'))
+    parser.add_argument('--rag-url',default=rag_env_url,help='BrainVela Knowledge service base URL')
+    parser.add_argument('--rag-api-key',default=rag_env_key,help='BrainVela Knowledge API key')
     parser.add_argument('--no-checkpoint',action='store_true')
     args=parser.parse_args(argv)
 
@@ -46,7 +45,7 @@ def main(argv=None):
         def ask(s):return input(s)
 
     mode=args.mode
-    show(f'EEG-Agent UI | session={session.session_id} | strategy={session.strategy} | rag={"enabled" if getattr(session,"rag_enabled",False) else "disabled"}')
+    show(f'BrainVela Studio | session={session.session_id} | strategy={session.strategy} | rag={"enabled" if getattr(session,"rag_enabled",False) else "disabled"}')
     show('Commands: /chat /agent /file PATH /rag QUERY /strategy NAME /sessions /use ID /runs /history /resume ID /approve ID /reject ID /edit ID JSON /status /clear /exit')
 
     def render(events):
@@ -98,7 +97,7 @@ def main(argv=None):
                 query=value.strip()
                 if not query:show('Usage: /rag QUERY');continue
                 if not getattr(session,'rag_enabled',False):
-                    show('RAG is not enabled. Set EEG_RAG_BASE_URL (e.g. http://127.0.0.1:8010) or pass --rag-url.')
+                    show('RAG is not enabled. Set BRAINVELA_RAG_BASE_URL or EEG_RAG_BASE_URL (e.g. http://127.0.0.1:8010) or pass --rag-url.')
                     continue
                 show(format_rag_result(session.query_rag(query)));continue
             if cmd=='/status':

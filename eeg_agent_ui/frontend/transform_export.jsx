@@ -52,7 +52,7 @@ async function saveTransformFigure(area, p, g, title, label, legend) {
   }
   ctx.fillText("光标   " + readout, 20, h - 42, w - 40);
   ctx.fillText(
-    "EEG-Agent   ·   当前视图" + (p.reduced ? "   ·   图形已抽样，完整系数见 NPZ" : ""),
+    "BrainVela Studio   ·   当前视图" + (p.reduced ? "   ·   图形已抽样，完整系数见 NPZ" : ""),
     20,
     h - 17,
     w - 40,

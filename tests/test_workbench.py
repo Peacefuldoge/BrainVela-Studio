@@ -697,7 +697,7 @@ def test_evidence_bound_to_results_without_sending_file_paths(desk):
     with ZipFile(desk.bundle([result["id"], evidence["id"]])) as report:
         html = report.read("index.html").decode()
         assert all(
-            word in html for word in ("高幅窗", "引用片段", "第一段", "doc-test-42", "chunk-test-05")
+            word in html for word in ("BrainVela Studio", "高幅窗", "引用片段", "第一段", "doc-test-42", "chunk-test-05")
         )
     action(desk, "new_project", name="隔离")
     desk.session.rag_client = register_rag_tool(desk.session.tools, client=Library())

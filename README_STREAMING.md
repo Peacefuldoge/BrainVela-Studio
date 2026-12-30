@@ -1,13 +1,11 @@
-# EEG-Agent UI v0.3.2 — Live CLI + Chainlit
+# BrainVela Studio v0.5.0 — Live CLI + Chainlit
 
-The UI is a separate optional project. It depends on `eeg-agent-core[agent]>=0.3.2,<0.4` and has **no own copy** of MNE processing, LangGraph strategy graphs or Qwen weights.
+The UI is a separate optional project. It depends on `brainvela-core[agent]>=0.5.0,<0.6` and has **no own copy** of MNE processing, LangGraph strategy graphs or Qwen weights.
 
 ## Install into an Agent environment
 
 ```bash
-conda activate eeg_agent
-uv pip install -e './EEG-Agent-Core[agent]' -e './EEG-Agent-UI[all]' \
-  --python "$CONDA_PREFIX/bin/python"
+python -m pip install -e './BrainVela-Core[agent]' -e './BrainVela-Studio[all]'
 ```
 
 Do not install this into the running `vllm` Conda environment. Start vLLM from your existing `vllm` environment first; test `curl http://127.0.0.1:8000/v1/models`.
@@ -15,7 +13,7 @@ Do not install this into the running `vllm` Conda environment. Start vLLM from y
 ## Terminal UI
 
 ```bash
-eeg-agent-chat --data-root /mnt/d/EEG --output-root ./agent_runs --strategy react
+brainvela-chat --data-root /mnt/d/EEG --output-root ./agent_runs --strategy react
 ```
 
 Commands:
@@ -32,15 +30,15 @@ Commands:
 To reopen a particular conversation immediately:
 
 ```bash
-eeg-agent-chat --data-root /mnt/d/EEG --output-root ./agent_runs --session-id YOUR_ID
+brainvela-chat --data-root /mnt/d/EEG --output-root ./agent_runs --session-id YOUR_ID
 ```
 
 ## Web UI
 
 ```bash
-export EEG_DATA_ROOT=/mnt/d/EEG
-export EEG_OUTPUT_ROOT=$PWD/agent_runs
-eeg-agent-web
+export BRAINVELA_DATA_ROOT=/mnt/d/EEG
+export BRAINVELA_OUTPUT_ROOT=$PWD/agent_runs
+brainvela-studio
 ```
 
 Visit `http://127.0.0.1:8002`. The UI streams generated answer tokens, creates live Step records when LangGraph nodes start and update, and prompts for approval before gated EEG operations.
@@ -58,7 +56,7 @@ You can reload a saved Core session via `/sessions`, then `/use SESSION_ID`. `/h
 ## Non-interactive command / automation
 
 ```bash
-eeg-agent-run \
+brainvela-run \
   --data-root /mnt/d/EEG --output-root ./agent_runs \
   --input /mnt/d/EEG/subject01.edf \
   --task 'Inspect and preprocess this recording' \
@@ -68,7 +66,7 @@ eeg-agent-run \
 Exit code 2 indicates the run is **awaiting human approval**; note the `session_id` and `thread_id` in JSON, then resume explicitly:
 
 ```bash
-eeg-agent-run --data-root /mnt/d/EEG --output-root ./agent_runs \
+brainvela-run --data-root /mnt/d/EEG --output-root ./agent_runs \
   --session-id SESSION_ID --thread-id THREAD_ID --approve
 ```
 

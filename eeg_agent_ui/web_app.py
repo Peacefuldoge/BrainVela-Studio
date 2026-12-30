@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import threading
 import uuid
 from pathlib import Path
@@ -20,28 +19,31 @@ import matplotlib
 # the entire process on finalisation, even after a successful download.
 matplotlib.use("Agg")
 from chainlit.input_widget import Select
+from chainlit.config import config, public_dir
 
 from eeg_agent_ui.compat import STRATEGIES, SUPPORTED_RAW, EEGSession, check_web_core
 from eeg_agent_ui.outputs import files_for
 from eeg_agent_ui.rag_format import (
+    get_rag_env,
+    setting,
     format_rag_result,
     format_trace_citations,
     session_rag_kwargs,
 )
-from eeg_agent_ui.web_assets import publish
+from eeg_agent_ui.web_assets import publish, brand_studio
 from eeg_agent_ui.workbench import Workbench
 
 check_web_core()
+brand_studio(config.ui, public_dir)
 
 _demo = Path("examples/demo_npz")
 if not _demo.is_dir():
     _demo = Path(__file__).with_name("samples")
-DATA_ROOT = Path(os.getenv("EEG_DATA_ROOT", str(_demo))).resolve()
-OUTPUT_ROOT = Path(os.getenv("EEG_OUTPUT_ROOT", "./agent_runs")).resolve()
-MODEL = os.getenv("EEG_LLM_MODEL", "qwen3-8b")
-BASE_URL = os.getenv("EEG_LLM_BASE_URL", "http://127.0.0.1:8000/v1")
-RAG_BASE_URL = os.getenv("EEG_RAG_BASE_URL") or os.getenv("RAG_BASE_URL") or ""
-RAG_API_KEY = os.getenv("EEG_RAG_API_KEY") or os.getenv("RAG_API_KEY") or ""
+DATA_ROOT = Path(setting("DATA_ROOT", str(_demo))).resolve()
+OUTPUT_ROOT = Path(setting("OUTPUT_ROOT", "./agent_runs")).resolve()
+MODEL = setting("LLM_MODEL", "qwen3-8b")
+BASE_URL = setting("LLM_BASE_URL", "http://127.0.0.1:8000/v1")
+RAG_BASE_URL, RAG_API_KEY = get_rag_env()
 
 
 def new_session(session_id=None):
@@ -204,8 +206,6 @@ async def request_approval(thread_id, requests):
 
 def session_props(desk):
     """Only immutable boot data is sent as element props. Actions return updated views."""
-    from chainlit.config import config
-
     settings = config.features.spontaneous_file_upload
     limit = settings.max_size_mb if settings and settings.max_size_mb else 512
     return {
@@ -218,8 +218,6 @@ def session_props(desk):
 
 @cl.on_chat_start
 async def start():
-    from chainlit.config import public_dir
-
     publish(public_dir)
     desk = await asyncio.to_thread(Workbench, new_session, OUTPUT_ROOT)
     cl.user_session.set("desk", desk)
@@ -356,7 +354,7 @@ async def native_message(msg, desk):
         if not tail.strip():
             await cl.Message(content="用法：`/rag <检索问题>`").send()
         elif not s.rag_enabled:
-            await cl.Message(content="请设置 EEG_RAG_BASE_URL 后重启").send()
+            await cl.Message(content="请设置 BRAINVELA_RAG_BASE_URL 后重启").send()
         else:
             from eeg_agent_ui.operations import invoke
 
@@ -379,7 +377,7 @@ async def native_message(msg, desk):
     elif cmd == "/history":
         for entry in s.get_history(limit=30):
             await cl.Message(
-                author="User" if entry["role"] == "user" else "EEG-Agent", content=entry["content"]
+                author="User" if entry["role"] == "user" else "BrainVela Studio", content=entry["content"]
             ).send()
     elif cmd == "/runs":
         await cl.Message(

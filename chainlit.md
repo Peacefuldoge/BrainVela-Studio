@@ -1,14 +1,5 @@
-# Welcome to Chainlit! 🚀🤖
+# BrainVela Studio
 
-Hi there, Developer! 👋 We're excited to have you on board. Chainlit is a powerful tool designed to help you prototype, debug and share applications built on top of LLMs.
+神经信号分析与科研工作台。打开示例或选择记录，查看波形、质控、频谱和时频图。使用分析助手时，请确认连接的模型服务及数据授权。
 
-## Useful Links 🔗
-
-- **Documentation:** Get started with our comprehensive [Chainlit Documentation](https://docs.chainlit.io) 📚
-- **Discord Community:** Join our friendly [Chainlit Discord](https://discord.gg/k73SQ3FyUh) to ask questions, share your projects, and connect with other developers! 💬
-
-We can't wait to see what you create with Chainlit! Happy coding! 💻😊
-
-## Welcome screen
-
-To modify the welcome screen, edit the `chainlit.md` file at the root of your project. If you do not want a welcome screen, just leave this file empty.
+[使用指南](https://github.com/Peacefuldoge/BrainVela-Studio/blob/v0.5.0/docs/workbench.zh-CN.md)

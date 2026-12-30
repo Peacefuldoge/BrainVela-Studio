@@ -1,2 +1,2 @@
-"""Optional Web/CLI frontend for EEG-Agent Core."""
-__version__ = "0.4.4"
+"""BrainVela Studio implementation, also supporting the historical import path."""
+__version__ = "0.5.0"

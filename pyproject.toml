@@ -3,13 +3,13 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "eeg-agent-ui"
-version = "0.4.4"
-description = "Optional Chainlit Web UI and Codex-style terminal chat for EEG-Agent Core"
+name = "brainvela-studio"
+version = "0.5.0"
+description = "Optional Chainlit Web UI and Codex-style terminal chat for BrainVela Core"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["eeg-agent-core[agent]>=0.4.2,<0.5.0", "markdown-it-py>=3,<5"]
+dependencies = ["brainvela-core[agent]>=0.5.0,<0.6", "markdown-it-py>=3,<5"]
 
 [project.optional-dependencies]
 web = ["chainlit>=2.0,<3"]
@@ -19,15 +19,19 @@ dev = ["pytest>=8"]
 browser = ["pytest>=8", "playwright>=1.45"]
 
 [project.scripts]
+brainvela-studio = "brainvela_studio.web_launcher:main"
+brainvela-web = "brainvela_studio.web_launcher:main"
+brainvela-chat = "brainvela_studio.chat_cli:main"
+brainvela-run = "brainvela_studio.batch_cli:main"
 eeg-agent-chat = "eeg_agent_ui.chat_cli:main"
 eeg-agent-web = "eeg_agent_ui.web_launcher:main"
 eeg-agent-run = "eeg_agent_ui.batch_cli:main"
 
 [tool.setuptools.packages.find]
-include = ["eeg_agent_ui*"]
+include = ["brainvela_studio*", "eeg_agent_ui*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-eeg_agent_ui = ["*.jsx", "frontend/*.jsx", "frontend/*.css", "samples/*.npz"]
+eeg_agent_ui = ["*.svg", "*.jsx", "frontend/*.jsx", "frontend/*.css", "samples/*.npz"]
