@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "brainvela-studio"
 version = "0.5.2"
 description = "Optional Chainlit Web UI and Codex-style terminal chat for BrainVela Core"
 readme = "README.md"
-license = "MIT"
+license = "MPL-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 dependencies = ["brainvela-core[agent]>=0.5.1,<0.6", "markdown-it-py>=3,<5"]
 
