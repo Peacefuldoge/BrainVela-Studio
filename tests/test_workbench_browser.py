@@ -41,6 +41,7 @@ def server(tmp_path_factory, model_url):
         "EEG_LLM_BASE_URL": model_url,
         "EEG_LLM_API_KEY": "testing",
         "EEG_LLM_MODEL": "stub",
+        "DEEPSEEK_API_KEY": "offline-test-only",
         "EEG_RAG_API_KEY": "",
         "RAG_API_KEY": "",
     }
@@ -507,6 +508,13 @@ def model_url():
     class Stub(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
+
+        def do_GET(self):
+            if self.path != "/v1/models":
+                return self.send_error(404)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"data":[{"id":"stub"},{"id":"alternate"},{"id":"stub"}]}')
 
         def do_POST(self):
             if self.path != "/v1/chat/completions":
@@ -1141,3 +1149,25 @@ def test_egi_missing_calibration_keeps_trigger_out_of_waveform(page, server):
     expect(overview).to_contain_text("1 µV")
     expect(overview).to_contain_text("默认不按事件自动分段")
     assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+def test_local_model_selection(page):
+    from playwright.sync_api import expect
+    idle(page)
+    btn(page, "助手").click()
+    models = page.get_by_label("本地模型", exact=True)
+    expect(models.locator("option")).to_have_count(2)
+    cloud = page.get_by_label("DeepSeek API", exact=True)
+    cloud.select_option("deepseek-flash")
+    expect(page.get_by_role("dialog")).to_contain_text("云端 · deepseek-flash")
+    expect(models).to_have_value("")
+    models.select_option("alternate")
+    idle(page)
+    page.reload()
+    idle(page)
+    btn(page, "助手").click()
+    expect(models).to_have_value("alternate")
+    btn(page, "刷新模型").click()
+    expect(models.locator("option")).to_have_count(2)
+    models.select_option("stub")
+    idle(page)

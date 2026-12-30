@@ -934,3 +934,38 @@ def test_demo_cache_is_verified_before_labeling_or_opening(desk, sample):
     with pytest.raises(ValueError, match="示例"):
         action(desk, "demo", name=sample)
     assert dest.read_bytes() == changed
+
+
+def test_local_models_are_validated_and_persist_per_chat(desk, monkeypatch):
+    monkeypatch.setattr(workbench, "discover", lambda url: {"models": ["a", "b"]})
+    previous = desk.session
+    previous._model = object()
+    assert action(desk, "models")["models"] == ["a", "b"]
+    with pytest.raises(ValueError, match="不可用"):
+        action(desk, "settings", model="missing")
+    assert action(desk, "settings", model="b")["state"]["model"] == "b"
+    assert previous._model is None
+    assert desk.factory(previous.session_id).model_name == "b"
+
+
+def test_model_detection_rejects_nonlocal_endpoints():
+    from eeg_agent_ui.local_models import discover
+    for url in ("https://remote.invalid/v1", "http://localhost@remote.invalid", "file:///tmp"):
+        assert discover(url)["models"] == []
+
+
+def test_cloud_switch_never_stores_the_key(desk, monkeypatch):
+    monkeypatch.setenv("BRAINVELA_DEEPSEEK_API_KEY", "")
+    with pytest.raises(ValueError, match="DeepSeek"):
+        action(desk, "settings", provider="deepseek", model="deepseek-flash")
+    monkeypatch.setenv("BRAINVELA_DEEPSEEK_API_KEY", "secret-for-test")
+    state = action(desk, "settings", provider="deepseek", model="deepseek-v4-pro")["state"]
+    assert state["provider"] == "deepseek"
+    assert "secret-for-test" not in json.dumps(state)
+    saved = desk.session.store.get(desk.session.session_id)
+    assert saved["base_url"] == "https://api.deepseek.com"
+    assert "secret-for-test" not in str(saved)
+    monkeypatch.setattr(workbench, "discover", lambda url: {"models": ["qwen4"]})
+    result = action(desk, "settings", model="qwen4")
+    assert result["state"]["provider"] == "configured"
+    assert desk.session.base_url != saved["base_url"]

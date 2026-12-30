@@ -343,10 +343,51 @@ function TransformPrompts({ c, set }) {
     </>
   );
 }
+function LocalModels({ c }) {
+  const s = c.state;
+  const [info, setInfo] = useState(null);
+  const [refresh, reload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setInfo(null);
+    api({ op: "models", ctx: s.ctx })
+      .then((r) => { if (active) setInfo({ models: [], ...r }); })
+      .catch(() => { if (active) setInfo({ models: [], notice: "模型检测失败，请重试" }); });
+    return () => { active = false; };
+  }, [s.ctx, refresh]);
+  const models = info?.models || [];
+  const cloud = s.provider === "deepseek";
+  const missing = !cloud && models.length > 0 && !models.includes(s.model);
+  const local = cloud ? [["", "切回本地模型…"], ...models] :
+    models.includes(s.model) ? models : [[s.model, s.model + (missing ? "（不可用）" : "")], ...models];
+  return (
+    <div className="e-stack">
+      <div className="e-row">
+        <SelectField label="本地模型" value={cloud ? "" : s.model}
+          options={local} disabled={!!c.busy || !models.length}
+          onChange={(model) => model && c.act("settings", { model })} />
+        <Button kind="small" disabled={!info || !!c.busy} onClick={() => reload(refresh + 1)}>刷新模型</Button>
+      </div>
+      <small role="status">{!info ? "正在检测本地模型…" : info.notice || info.error ||
+        (missing ? "当前模型不在服务列表中，请切换后再发送。" : "已检测到 " + models.length + " 个本地模型")}</small>
+      <SelectField label="DeepSeek API" value={cloud ? s.model : ""}
+        options={[[ "", s.cloud_ready ? "选择云端模型…" : "未配置 API Key" ], ...s.cloud_models]}
+        disabled={!!c.busy || !s.cloud_ready}
+        onChange={(model) => model && c.act("settings", { provider: "deepseek", model })} />
+      <small>{cloud ? "当前使用 DeepSeek 云端，发送消息可能产生费用。" :
+        s.cloud_ready ? "选择 DeepSeek 后将使用云端推理。" : "如需启用云端，请在服务端设置 DEEPSEEK_API_KEY 并重启。"}
+        {" "}云端会接收消息和历史，Agent 还会发送文件路径、工具摘要及检索片段。仅对当前对话生效。</small>
+    </div>
+  );
+}
+
 function Assistant({ c }) {
   const { state: s, assistText: text, setAssistText: set } = c;
   const [recent, update] = useState(null);
   const submit = async () => {
+    if (s.provider === "deepseek" && !window.confirm(
+      "确认发送到 DeepSeek API？对话历史及 Agent 上下文可能包含记录路径、质控结果和检索内容。请先确认数据授权。"
+    )) return;
     const reply = await c.act("ask", { text });
     if (reply) {
       update({ text: reply.answer, markup: reply.markup });
@@ -361,8 +402,9 @@ function Assistant({ c }) {
     <div className="e-stack">
       <div className="e-row spread">
         <h3>{s.chat}</h3>
-        <small>{s.model}</small>
+        <small>{s.provider === "deepseek" ? "云端 · " : ""}{s.model}</small>
       </div>
+      <LocalModels c={c} />
       <div className="e-row">
         <SelectField
           label="模式"

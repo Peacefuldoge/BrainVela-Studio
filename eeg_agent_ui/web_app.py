@@ -271,6 +271,8 @@ def uploaded_items(payload):
 @cl.action_callback("workspace")
 async def workspace_action(action):
     desk = cl.user_session.get("desk")
+    if desk is None:
+        return {"error": "工作台已重启，请刷新页面重新连接。"}
     payload = action.payload
     try:
         if payload.get("op") in ("download", "bundle"):

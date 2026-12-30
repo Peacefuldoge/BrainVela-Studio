@@ -11,6 +11,7 @@ from eeg_agent.transform_catalog import transform_catalog
 
 from eeg_agent_ui import catalog, counts, operations, outputs, records, views
 from eeg_agent_ui.message_markup import markup
+from eeg_agent_ui.local_models import CLOUD_MODELS, DEEPSEEK, cloud_ready, discover, is_cloud, local_endpoint
 from eeg_agent_ui.workspace import Workspace, json_value
 
 
@@ -49,7 +50,8 @@ class Workbench:
 
     def still_current(self):
         saved = self.session.store.get(self.session.session_id)
-        return self.session.current_file == saved["current_file"]
+        return (self.session.current_file == saved["current_file"]
+                and self.session.model_name == saved["model"] and self.session.base_url == saved["base_url"])
 
     def refresh(self):
         self.ctx = uuid.uuid4().hex
@@ -122,6 +124,9 @@ class Workbench:
                 "strategy": s.strategy,
                 "strategies": list(STRATEGIES),
                 "model": s.model_name,
+                "provider": "deepseek" if is_cloud(s.base_url) else "configured",
+                "cloud_models": CLOUD_MODELS,
+                "cloud_ready": cloud_ready(),
                 "history": [
                     {**m, "markup": markup(m["content"])} for m in s.get_history(limit=30)
                 ],
@@ -396,6 +401,10 @@ class Workbench:
     def dispatch(self, payload, *, uploads=None):
         """The browser sends choices, never a trusted session, tool call or filesystem result."""
         op = payload["op"]
+        if op == "models":
+            if payload.get("ctx") != self.ctx:
+                raise ValueError("对话已切换，请刷新")
+            return discover(local_endpoint(self.session.base_url))
         if op == "live":
             live = json_value(self.live)
             if live.get("text"):
@@ -557,9 +566,24 @@ class Workbench:
             mode = p.get("mode", self.mode)
             if mode not in ("chat", "agent"):
                 raise ValueError("未知助手模式")
+            if "model" in p:
+                if not hasattr(s, "set_model"):
+                    raise ValueError("请更新至 BrainVela Core v0.5.1 后再切换模型")
+                if p.get("provider") == "deepseek":
+                    if p["model"] not in CLOUD_MODELS or not cloud_ready():
+                        raise ValueError("请检查 DeepSeek 模型及服务端 API Key")
+                    endpoint = DEEPSEEK
+                else:
+                    endpoint = local_endpoint(s.base_url)
+                    available = discover(endpoint)
+                    if p["model"] not in available["models"]:
+                        raise ValueError(available.get("notice") or "本地模型不可用，请刷新列表")
+                s.set_model(p["model"], base_url=endpoint)
             s.set_strategy(p.get("strategy", s.strategy))
             self.mode = mode
         elif op == "ask":
+            if not self.still_current():
+                raise ValueError("会话已在其他窗口更改，请刷新并确认模型")
             text = p["text"].strip()
             if not text or len(text) > 16000:
                 raise ValueError("请输入 1 至 16000 字符的消息")
