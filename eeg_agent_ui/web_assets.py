@@ -17,11 +17,14 @@ def brand_studio(ui, public_dir):
     (folder / "brainvela.svg").write_bytes(logo)
     favicon = folder / "favicon.svg"
     # Upgrade the bundled 0.5.x icon only. Labs may supply their own artwork.
-    old_digest = "c278f45533c82fd1682d14ca01d062872a0c549546627db3c5a8924a4073cfb5"
+    previous_icons = {
+        "c278f45533c82fd1682d14ca01d062872a0c549546627db3c5a8924a4073cfb5",
+        "94d2e7620c80cbcc861c83cee2a401bafe5a0bac30c93092325e49738b95f36f",
+    }
     icons = list(folder.glob("favicon.*"))
     if not icons or (
         icons == [favicon] and favicon.is_file() and not favicon.is_symlink()
-        and hashlib.sha256(favicon.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == old_digest
+        and hashlib.sha256(favicon.read_bytes().replace(b"\r\n", b"\n")).hexdigest() in previous_icons
     ):
         favicon.write_bytes(logo)
     if ui.name in ("Assistant", "Chainlit", "EEG-Agent", ""):

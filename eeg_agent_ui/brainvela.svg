@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img">
 <title>BrainVela Studio</title>
 <rect width="100" height="100" rx="24" fill="#09283B"/>
-<path d="M14 62Q39 30 64 12Q48 36 49 60Q33 55 14 62Z" fill="#55E6C3"/>
-<path d="M55 62Q53 43 64 24L86 67Q71 60 55 62Z" fill="#F0FBF9"/>
-<circle cx="29" cy="27" r="6" fill="#FFB66B"/>
-<path d="M13 73Q25 72 32 68C39 64 40 66 45 75S52 85 58 76S67 70 74 73Q80 76 87 74" stroke="#55E6C3" stroke-width="5.6" stroke-linecap="round" fill="none"/>
+<g transform="translate(0 3)">
+<path d="M23 13Q24 21 31 22Q24 23 23 31Q22 23 15 22Q22 21 23 13Z" fill="#FFB66B"/>
+<path d="M49 16C46 22 38 21 34 28C27 30 24 35 24 40C19 44 20 53 16 60Q31 53 47 59C44 50 49 43 47 36C45 29 50 23 49 16Z" fill="#55E6C3"/>
+<path d="M55 21C56 27 51 32 53 38C55 45 51 51 54 60Q68 55 84 61C80 54 82 46 77 42C77 36 72 32 67 30C64 25 59 25 55 21Z" fill="#F0FBF9"/>
+<path d="M12 71C21 70 25 65 35 65C43 65 45 76 50 76C55 76 57 66 65 66C75 66 79 71 88 71" stroke="#55E6C3" stroke-width="5.4" stroke-linecap="round" fill="none"/>
+</g>
 </svg>
