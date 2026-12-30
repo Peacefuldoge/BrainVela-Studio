@@ -8,10 +8,10 @@
 
 ## 首次启动
 
-从空目录克隆 [BrainVela Core](https://github.com/Peacefuldoge/BrainVela-Core) 的 v0.5.0 分支。启动器会自动获取 [Studio](https://github.com/Peacefuldoge/BrainVela-Studio) 与 [Knowledge](https://github.com/Peacefuldoge/BrainVela-Knowledge) 并安装依赖。需要 Python 3.11–3.13、Git 和网络访问。
+从空目录克隆 [BrainVela Core](https://github.com/Peacefuldoge/BrainVela-Core) 的默认分支。启动器会自动获取 [Studio](https://github.com/Peacefuldoge/BrainVela-Studio) 与 [Knowledge](https://github.com/Peacefuldoge/BrainVela-Knowledge) 并安装依赖。需要 Python 3.11–3.13、Git 和网络访问。
 
 ```powershell
-git clone --branch v0.5.0 https://github.com/Peacefuldoge/BrainVela-Core.git
+git clone https://github.com/Peacefuldoge/BrainVela-Core.git
 cd BrainVela-Core
 python -m brainvela
 ```
