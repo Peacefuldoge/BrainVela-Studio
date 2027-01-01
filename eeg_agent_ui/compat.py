@@ -13,9 +13,9 @@ def check_core():
     except ImportError as exc:
         raise RuntimeError("Missing BrainVela Core: install brainvela-core[agent] first.") from exc
     major_minor = tuple(int(x) for x in core_version.split(".")[:2])
-    if major_minor not in {(0, 4), (0, 5)}:
+    if major_minor not in {(0, 4), (0, 5), (0, 6)}:
         raise RuntimeError(
-            f"BrainVela Studio 0.5.x requires BrainVela Core 0.5.x or a compatible EEG-Agent Core 0.4.x; found {core_version}"
+            f"BrainVela Studio 0.6.x requires Core 0.6.x for Web or a compatible 0.4–0.5 CLI; found {core_version}"
         )
     return EEGSession, STRATEGIES, SUPPORTED_RAW
 
@@ -56,6 +56,7 @@ def check_web_core():
                     mat.matrix_header,
                     preview.signal_preview,
                     preview.compare_recordings,
+                    batch.batch_outcome,
                     batch.preview_batch,
                     batch.preprocess_dataset,
                     science.effective_window,

@@ -29,6 +29,8 @@ def read_json(root, path):
 
 
 def batch_files(root, data):
+    from eeg_agent.batch import batch_outcome
+
     manifest = read_json(root, verified(root, data, "manifest_json"))
     if data.get("job_id") and data["job_id"] != manifest.get("job_id"):
         raise ValueError("批次清单与任务不匹配")
@@ -36,6 +38,7 @@ def batch_files(root, data):
         "files": [{"source": name, **row} for name, row in manifest["files"].items()],
         "skipped": manifest.get("skipped", []),
         "snapshot": manifest.get("snapshot"),
+        "outcome": batch_outcome(manifest),
     }
 
 

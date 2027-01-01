@@ -8,6 +8,8 @@
 
 [Core](https://github.com/Peacefuldoge/BrainVela-Core) · **Studio** · [Knowledge](https://github.com/Peacefuldoge/BrainVela-Knowledge) · [视觉规范与下载](https://github.com/Peacefuldoge/BrainVela-Core/blob/agent_dev/docs/brand/README.md)
 
+**v0.6.0** 在[批次结果](docs/workbench.zh-CN.md#复核与交接批次)中按状态、输入或原因找记录。复制全批次交接摘要时只取统计与操作建议，重试后可核对沿用的结果数量。
+
 **v0.5.3** 更新了 BrainVela 品牌标识，项目代码改用 MPL 2.0。
 
 **v0.5.2** 修复了助手、目录搜索、质控弹窗和表单按钮的对齐问题，优化了窄屏下的变换分组、图表选择和批处理布局。
@@ -60,7 +62,7 @@ python -m pip install -e "../BrainVela-Core[agent,connectivity]" -e ".[all]" -e 
 ```
 
 - 仅使用本地分析可省略 RAG 安装项，启动时省略 `--local-rag`。已安装的命令行入口为 `brainvela-studio`，也可运行 `python -m brainvela_studio`。两者使用当前环境中安装的 Core。
-- Studio、Core 和 Knowledge 均使用 v0.5.3。分析助手支持在流式回复与历史消息中显示 Markdown 标题、列表、表格和代码块。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
+- Studio、Core 和 Knowledge 均使用 v0.6.0。分析助手支持在流式回复与历史消息中显示 Markdown 标题、列表、表格和代码块。Web 启动时检测信号变换、数值预览、批次、审批和报告校验接口。已有环境需同步更新两个包和科学依赖，重启服务后刷新页面。
 - 依赖与脚本由 [pyproject.toml](pyproject.toml) 管理。无需额外启动前端构建服务。Chainlit 启动时会把组件和样式组装到当前应用根目录的 `public/elements/EEGWorkspace.jsx`，请编辑 [组件源码](eeg_agent_ui/frontend/)。
 
 ## 从 EEG-Agent UI 迁移
@@ -73,7 +75,7 @@ python -m pip install -e "../BrainVela-Core[agent,connectivity]" -e ".[all]" -e 
 | 交互终端 | `brainvela-chat` | `eeg-agent-chat`、`python -m eeg_agent_ui` |
 | 任务执行 | `brainvela-run` | `eeg-agent-run` |
 
-建议为 v0.5.3 使用新虚拟环境，避免两个发行包写入同一组兼容模块。原有工作树可以保留旧目录名。启动脚本优先使用相邻的 `BrainVela-Core` 和 `BrainVela-Knowledge`，其次查找 `EEG-Agent-Core` 和 `EEG-Agent-RAG`。保留现有会话、审批记录和结果时，将数据和输出变量指向原来的绝对路径。启动器保留自定义 Chainlit 标题和站点图标。
+建议为 v0.6.0 使用新虚拟环境，避免两个发行包写入同一组兼容模块。原有工作树可以保留旧目录名。启动脚本优先使用相邻的 `BrainVela-Core` 和 `BrainVela-Knowledge`，其次查找 `EEG-Agent-Core` 和 `EEG-Agent-RAG`。保留现有会话、审批记录和结果时，将数据和输出变量指向原来的绝对路径。启动器保留自定义 Chainlit 标题和站点图标。
 
 ## 数据和服务配置
 

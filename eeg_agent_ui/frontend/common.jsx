@@ -28,6 +28,7 @@ const statusText = {
   started: "已开始",
   partial_failure: "部分失败",
   pending: "待执行",
+  skipped: "跳过",
   pass: "通过",
   requires_review: "需复核",
   compared: "可比较",

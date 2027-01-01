@@ -228,6 +228,9 @@ def test_mixed_batch_preview_no_execution_until_confirm_and_recovery(desk):
     new = action(desk, "prepare", tool="batch_preprocess", params=params)["review"]
     result = action(desk, "confirm", ticket=new["ticket"])
     assert len(result["detail"]["batch"]["files"]) == 2
+    outcome = result["detail"]["batch"]["outcome"]
+    assert outcome["counts"]["completed"] == outcome["counts"]["skipped"] == 2
+    assert outcome == result["detail"]["result"]["outcome"]
     assert result["state"]["jobs"][0]["progress"]["total"] == 2
     numeric = next(e for e in result["detail"]["batch"]["files"] if e["source"].endswith("numeric.npy"))
     item = action(desk, "file", path=numeric["output_npz"])["state"]["record"]

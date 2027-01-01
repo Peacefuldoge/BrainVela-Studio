@@ -1005,6 +1005,42 @@
 .eeg-app .e-trend [aria-pressed="true"] {
   background: var(--wash);
 }
+.eeg-app .e-batch-summary {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--wash);
+  border-inline-start: 3px solid var(--sea);
+  overflow-wrap: anywhere;
+}
+.eeg-app .e-batch-summary b span {
+  white-space: nowrap;
+}
+.eeg-app .e-status:is(.skipped, .pending) {
+  background: var(--soft);
+  color: var(--sub);
+}
+.eeg-app .e-batch-search {
+  align-items: flex-end;
+}
+@media (max-width: 600px) {
+  .eeg-app .e-batch-results :is(td, th) {
+    padding: 8px 6px;
+  }
+  .eeg-app .e-batch-results th:first-child {
+    width: 28%;
+  }
+}
+.eeg-app .e-batch-search .e-field {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+.eeg-app .e-batch-summary textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
 .eeg-app .e-table-wrap {
   overflow: auto;
   max-height: 470px;

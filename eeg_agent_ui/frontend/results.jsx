@@ -446,52 +446,6 @@ function Comparison({ data }) {
     </div>
   );
 }
-function BatchData({ c, row }) {
-  const r = row.result;
-  return (
-    <div className="e-stack">
-      <b>
-        已完成 {r.completed} · 失败 {r.failed} · 需复核 {r.requires_review || 0} · 待执行 {r.pending || 0} · 跳过 {row.batch.skipped.length}
-      </b>
-      <Table
-        head={["输入", "状态", "产物或原因"]}
-        rows={[
-          ...row.batch.files.map((x) => [
-            x.source,
-            <Status value={x.status} />,
-            x.output_npz ? (
-              <Button kind="small" onClick={() => c.choose("file", { path: x.output_npz })}>
-                打开输出
-              </Button>
-            ) : (
-              x.status === "requires_review" ? (
-                <span>
-                  {x.qc?.flagged_channels?.length > 0 && ("标记通道 " + x.qc.flagged_channels.join("、") + " · ")}
-                  {x.qc?.issues?.length
-                    ? x.qc.issues.map((issue) => ({
-                        flat_or_low_variance: "平直或低方差信号",
-                        high_amplitude: "振幅过高",
-                        line_noise: "工频干扰",
-                        non_finite: "包含非有限值",
-                      }[issue] || issue)).join("、")
-                    : x.qc?.error || x.error} · 请单独检查该记录，批量审批不会跳过质控。
-                </span>
-              ) : x.error
-            ),
-          ]),
-          ...row.batch.skipped.map((x) => [x.source, "跳过", x.reason]),
-        ]}
-      />
-      {row.status === "partial_failure" && row.origin !== "agent" && (
-        <div>
-          <Button icon={RotateCcw} onClick={() => c.act("retry", { id: row.run_id })}>
-            复核并重试未完成项
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
 function ResultDetail({ c, row = c.detail, compact = false }) {
   if (!row) return null;
   const r = row.result,
@@ -596,7 +550,7 @@ function ResultDetail({ c, row = c.detail, compact = false }) {
         ) : tool === "compare_recordings" ? (
           <Comparison data={r} />
         ) : tool === "batch_preprocess" && row.batch ? (
-          <BatchData c={c} row={row} />
+          <BatchData key={row.id} c={c} row={row} />
         ) : r.citations ? (
           <Citations data={r} />
         ) : toolRows.length > 0 ? (

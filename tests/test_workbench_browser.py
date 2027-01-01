@@ -320,7 +320,8 @@ def test_directory_batch_and_resume(page, server):
             data_unit="uV",
         )
     shutil.copyfile(data.parent / "ready.npz", data / "ready.npz")
-    np.save(data / "no_rate.npy", rng.normal(size=(4, 3000)))
+    for index in range(21):
+        np.save(data / f"no_rate_{index:02}.npy", rng.normal(size=(4, 3000)))
     # A separate flat recording must stop at QC, independently of the short file's processing failure.
     np.savez(data / "flat.npz", data=np.zeros((4, 3000)), sfreq=250,
              channel_names=["F3", "F4", "C3", "C4"], data_unit="uV")
@@ -338,18 +339,51 @@ def test_directory_batch_and_resume(page, server):
     page.get_by_label("ICA 去眼电").select_option("none")
     btn(page, "预检批次").click()
     confirmation = page.get_by_test_id("confirmation")
-    expect(confirmation).to_contain_text("可处理 4 条 · 跳过 2 条")
+    expect(confirmation).to_contain_text("可处理 4 条 · 跳过 22 条")
     snapshot(page, "batch-preview")
     btn(page, "确认运行").click()
     expect(page.get_by_text("已完成 2 · 失败 1 · 需复核 1")).to_be_visible(timeout=30000)
-    expect(page.get_by_text("平直或低方差信号", exact=False)).to_be_visible()
+    expect(page.get_by_test_id("batch-records")).to_contain_text("平直或低方差信号")
     snapshot(page, "batch")
+    table = page.get_by_test_id("batch-records")
+    expect(table.locator("tbody tr")).to_have_count(25)
+    expect(table.get_by_text("a.npz", exact=True)).to_have_attribute("title", str(data / "a.npz"))
+    assert page.get_by_label("搜索输入或原因").bounding_box()["width"] >= 200
+    btn(page, "下一页").click()
+    expect(table.locator("tbody tr")).to_have_count(1)
+    btn(page, "需复核 1").click()
+    expect(table).to_contain_text("flat.npz")
+    expect(table.locator("tbody tr")).to_have_count(1)
+    search = page.get_by_label("搜索输入或原因")
+    search.fill("no_match")
+    expect(page.get_by_text("没有匹配的记录")).to_be_visible()
+    search.fill("低方差")
+    expect(table).to_contain_text("flat.npz")
+    # Intercept writes so the test never alters the user's clipboard.
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {configurable: true,
+        value: {writeText: async text => {window.batchText = text}}})""")
+    btn(page, "复制交接摘要").click()
+    expect(page.get_by_text("已复制全批次摘要")).to_be_visible()
+    summary = page.evaluate("window.batchText")
+    assert "已完成 2" in summary and "跳过 22" in summary and "平直或低方差" in summary
+    assert ".npz" not in summary and ".npy" not in summary and str(data) not in summary
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    btn(page, "复制交接摘要").click()
+    expect(page.get_by_label("交接摘要", exact=True)).to_have_value(summary)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(search).to_be_visible()
+    assert table.evaluate("el => el.getBoundingClientRect().right") <= 390
+    assert search.bounding_box()["height"] <= 44
+    search.scroll_into_view_if_needed()
+    snapshot(page, "batch-mobile")
+    page.set_viewport_size({"width": 1440, "height": 960})
     btn(page, "复核并重试未完成项").click()
     expect(confirmation).to_contain_text("仅重试")
     btn(page, "确认运行").click()
     idle(page)
     expect(page.get_by_text("已完成 2 · 失败 1 · 需复核 1")).to_be_visible(timeout=30000)
-    expect(page.get_by_text("平直或低方差信号", exact=False)).to_be_visible()
+    expect(page.get_by_test_id("batch-records")).to_contain_text("平直或低方差信号")
+    expect(page.get_by_text("沿用已完成结果 2 条", exact=False)).to_be_visible()
     btn(page, "打开输出").first.click()
     expect(page.get_by_test_id("active-source")).to_contain_text("_preprocessed.npz")
     btn(page, "返回原始").click()
